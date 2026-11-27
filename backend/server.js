@@ -14,6 +14,7 @@ const systemSettingsRoutes = require("./routes/systemSettingsRoutes");
 const app = express();
 
 app.disable("x-powered-by");
+app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");res.setHeader("X-Frame-Options","SAMEORIGIN");if(req.secure||req.headers["x-forwarded-proto"]==="https")res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");next();});
 
 app.use(cors({
   origin: [
