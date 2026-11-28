@@ -63,6 +63,29 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    // Persistent account-level limit: five authentication attempts per
+    // identifier in 15 minutes. The key is hashed before it reaches the database.
+    const loginLimit = await consumeAuthRateLimit(
+      "login",
+      loginIdentifier.toLowerCase(),
+      5,
+      15 * 60,
+      15 * 60
+    );
+    if (!loginLimit.ok) {
+      if (loginLimit.unavailable) {
+        return res.status(503).json({
+          success: false,
+          message: "Authentication is temporarily unavailable. Please try again later.",
+        });
+      }
+      return res.status(429).json({
+        success: false,
+        message: "Too many login attempts. Please wait 15 minutes before trying again.",
+        retry_after_seconds: loginLimit.retryAfter,
+      });
+    }
+
     const isEmailLogin = loginIdentifier.includes("@");
     const lookupColumn = isEmailLogin ? "email" : "username";
 
@@ -223,6 +246,8 @@ router.post("/login", async (req, res) => {
         expiresIn: "8h",
       }
     );
+
+    await clearAuthRateLimit("login", loginIdentifier.toLowerCase());
 
     /* -----------------------------------------
        Audit successful login
@@ -1347,6 +1372,57 @@ function hashResetOtp(otp) {
     .digest("hex");
 }
 
+// Rate-limit identifiers are keyed with the server secret so email addresses
+// and usernames are not stored in plaintext in the rate-limit table.
+function hashRateLimitKey(scope, value) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is required for authentication rate limiting.");
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${scope}:${String(value || "").trim().toLowerCase()}`)
+    .digest("hex");
+}
+
+async function consumeAuthRateLimit(scope, value, limit, windowSeconds, blockSeconds) {
+  try {
+    const keyHash = hashRateLimitKey(scope, value);
+    const { data, error } = await supabase.rpc("consume_auth_rate_limit", {
+      p_key_hash: keyHash,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+      p_block_seconds: blockSeconds,
+    });
+    if (error) {
+      console.error("Authentication rate-limit database error:", error);
+      return { ok: false, unavailable: true };
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row.allowed !== "boolean") {
+      console.error("Authentication rate-limit function returned an invalid response.");
+      return { ok: false, unavailable: true };
+    }
+    return {
+      ok: row.allowed,
+      retryAfter: Number(row.retry_after_seconds) || 0,
+    };
+  } catch (error) {
+    console.error("Authentication rate-limit error:", error);
+    return { ok: false, unavailable: true };
+  }
+}
+
+async function clearAuthRateLimit(scope, value) {
+  try {
+    const keyHash = hashRateLimitKey(scope, value);
+    const { error } = await supabase.rpc("clear_auth_rate_limit", {
+      p_key_hash: keyHash,
+    });
+    if (error) console.error("Unable to clear authentication rate limit:", error);
+  } catch (error) {
+    console.error("Unable to clear authentication rate limit:", error);
+  }
+}
+
 
 /* =========================================================
    REQUEST PASSWORD RESET OTP
@@ -1364,6 +1440,39 @@ router.post("/forgot-password", async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Please enter a valid email address.",
+      });
+    }
+
+    // Enforce both a 60-second resend cooldown per email/IP pair and
+    // a maximum of three OTP requests per email in a 15-minute window.
+    // These checks happen before account lookup to preserve the generic response.
+    const cooldownLimit = await consumeAuthRateLimit(
+      "password-reset-cooldown",
+      `${email}|${req.ip}`,
+      1,
+      60,
+      60
+    );
+    const burstLimit = await consumeAuthRateLimit(
+      "password-reset-email",
+      email,
+      3,
+      15 * 60,
+      15 * 60
+    );
+
+    if (cooldownLimit.unavailable || burstLimit.unavailable) {
+      return res.status(503).json({
+        success: false,
+        message: "Password recovery is temporarily unavailable. Please try again later.",
+      });
+    }
+    if (!cooldownLimit.ok || !burstLimit.ok) {
+      const retryAfter = Math.max(cooldownLimit.retryAfter || 0, burstLimit.retryAfter || 0);
+      return res.status(429).json({
+        success: false,
+        message: "Too many password reset requests. Please wait before requesting another OTP.",
+        retry_after_seconds: retryAfter,
       });
     }
 
