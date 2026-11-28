@@ -65,24 +65,32 @@ router.post("/login", async (req, res) => {
 
     // Persistent account-level limit: five authentication attempts per
     // identifier in 15 minutes. The key is hashed before it reaches the database.
-    const loginLimit = await consumeAuthRateLimit(
-      "login",
-      loginIdentifier.toLowerCase(),
+    const loginPairLimit = await consumeAuthRateLimit(
+      "login-identifier-ip",
+      `${loginIdentifier.toLowerCase()}|${req.ip}`,
       5,
       15 * 60,
       15 * 60
     );
-    if (!loginLimit.ok) {
-      if (loginLimit.unavailable) {
-        return res.status(503).json({
-          success: false,
-          message: "Authentication is temporarily unavailable. Please try again later.",
-        });
-      }
+    const loginIpLimit = await consumeAuthRateLimit(
+      "login-ip",
+      req.ip,
+      30,
+      15 * 60,
+      15 * 60
+    );
+    if (loginPairLimit.unavailable || loginIpLimit.unavailable) {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication is temporarily unavailable. Please try again later.",
+      });
+    }
+    if (!loginPairLimit.ok || !loginIpLimit.ok) {
+      const retryAfter = Math.max(loginPairLimit.retryAfter || 0, loginIpLimit.retryAfter || 0);
       return res.status(429).json({
         success: false,
-        message: "Too many login attempts. Please wait 15 minutes before trying again.",
-        retry_after_seconds: loginLimit.retryAfter,
+        message: "Too many login attempts. Please wait before trying again.",
+        retry_after_seconds: retryAfter,
       });
     }
 
@@ -247,7 +255,7 @@ router.post("/login", async (req, res) => {
       }
     );
 
-    await clearAuthRateLimit("login", loginIdentifier.toLowerCase());
+    await clearAuthRateLimit("login-identifier-ip", `${loginIdentifier.toLowerCase()}|${req.ip}`);
 
     /* -----------------------------------------
        Audit successful login
