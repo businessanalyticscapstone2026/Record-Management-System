@@ -1391,9 +1391,54 @@ function hashRateLimitKey(scope, value) {
     .digest("hex");
 }
 
+// A process-local fallback keeps authentication available if Supabase RPC is
+// temporarily unavailable. The database RPC remains the primary shared limiter.
+// On serverless deployments this fallback is per warm instance, so it is a
+// resilience measure rather than a replacement for the persistent database limit.
+const fallbackAuthRateLimits = new Map();
+
+function consumeLocalAuthRateLimit(keyHash, limit, windowSeconds, blockSeconds) {
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
+  const blockMs = blockSeconds * 1000;
+
+  // Opportunistically remove expired entries to prevent unbounded growth.
+  for (const [key, entry] of fallbackAuthRateLimits) {
+    if (entry.blockedUntil <= now && now - entry.windowStartedAt > windowMs * 2) {
+      fallbackAuthRateLimits.delete(key);
+    }
+  }
+
+  let entry = fallbackAuthRateLimits.get(keyHash);
+  if (!entry || now - entry.windowStartedAt >= windowMs) {
+    entry = { windowStartedAt: now, requestCount: 0, blockedUntil: 0 };
+  }
+
+  if (entry.blockedUntil > now) {
+    fallbackAuthRateLimits.set(keyHash, entry);
+    return {
+      ok: false,
+      retryAfter: Math.max(1, Math.ceil((entry.blockedUntil - now) / 1000)),
+    };
+  }
+
+  entry.requestCount += 1;
+  if (entry.requestCount > limit) {
+    entry.blockedUntil = now + blockMs;
+  }
+  fallbackAuthRateLimits.set(keyHash, entry);
+
+  return {
+    ok: entry.requestCount <= limit,
+    retryAfter: entry.blockedUntil > now
+      ? Math.max(1, Math.ceil((entry.blockedUntil - now) / 1000))
+      : 0,
+  };
+}
+
 async function consumeAuthRateLimit(scope, value, limit, windowSeconds, blockSeconds) {
+  const keyHash = hashRateLimitKey(scope, value);
   try {
-    const keyHash = hashRateLimitKey(scope, value);
     const { data, error } = await supabase.rpc("consume_auth_rate_limit", {
       p_key_hash: keyHash,
       p_limit: limit,
@@ -1401,31 +1446,32 @@ async function consumeAuthRateLimit(scope, value, limit, windowSeconds, blockSec
       p_block_seconds: blockSeconds,
     });
     if (error) {
-      console.error("Authentication rate-limit database error:", error);
-      return { ok: false, unavailable: true };
+      console.error("Authentication rate-limit database error; using local fallback:", error);
+      return consumeLocalAuthRateLimit(keyHash, limit, windowSeconds, blockSeconds);
     }
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || typeof row.allowed !== "boolean") {
-      console.error("Authentication rate-limit function returned an invalid response.");
-      return { ok: false, unavailable: true };
+      console.error("Authentication rate-limit function returned an invalid response; using local fallback.");
+      return consumeLocalAuthRateLimit(keyHash, limit, windowSeconds, blockSeconds);
     }
     return {
       ok: row.allowed,
       retryAfter: Number(row.retry_after_seconds) || 0,
     };
   } catch (error) {
-    console.error("Authentication rate-limit error:", error);
-    return { ok: false, unavailable: true };
+    console.error("Authentication rate-limit error; using local fallback:", error);
+    return consumeLocalAuthRateLimit(keyHash, limit, windowSeconds, blockSeconds);
   }
 }
 
 async function clearAuthRateLimit(scope, value) {
   try {
     const keyHash = hashRateLimitKey(scope, value);
+    fallbackAuthRateLimits.delete(keyHash);
     const { error } = await supabase.rpc("clear_auth_rate_limit", {
       p_key_hash: keyHash,
     });
-    if (error) console.error("Unable to clear authentication rate limit:", error);
+    if (error) console.error("Unable to clear persistent authentication rate limit:", error);
   } catch (error) {
     console.error("Unable to clear authentication rate limit:", error);
   }
