@@ -63,12 +63,12 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Persistent account-level limit: five authentication attempts per
-    // identifier in 15 minutes. The key is hashed before it reaches the database.
+    // Allow three authentication attempts per identifier/IP pair in 15 minutes.
+    // The fourth attempt is blocked for 15 minutes. The key is hashed before storage.
     const loginPairLimit = await consumeAuthRateLimit(
       "login-identifier-ip",
       `${loginIdentifier.toLowerCase()}|${req.ip}`,
-      5,
+      3,
       15 * 60,
       15 * 60
     );
