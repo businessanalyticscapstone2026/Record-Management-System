@@ -89,7 +89,7 @@ router.post("/login", async (req, res) => {
       const retryAfter = Math.max(loginPairLimit.retryAfter || 0, loginIpLimit.retryAfter || 0);
       return res.status(429).json({
         success: false,
-        message: "Too many login attempts. Please wait before trying again.",
+        message: `Too many login attempts. Please try again in ${formatRateLimitWait(retryAfter)}.`,
         retry_after_seconds: retryAfter,
       });
     }
@@ -1382,6 +1382,20 @@ function hashResetOtp(otp) {
 
 // Rate-limit identifiers are keyed with the server secret so email addresses
 // and usernames are not stored in plaintext in the rate-limit table.
+function formatRateLimitWait(seconds) {
+  const totalSeconds = Math.max(1, Math.ceil(Number(seconds) || 1));
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = totalSeconds % 60;
+
+  if (minutes > 0 && remainingSeconds > 0) {
+    return `${minutes} minute${minutes === 1 ? "" : "s"} and ${remainingSeconds} second${remainingSeconds === 1 ? "" : "s"}`;
+  }
+  if (minutes > 0) {
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  }
+  return `${remainingSeconds} second${remainingSeconds === 1 ? "" : "s"}`;
+}
+
 function hashRateLimitKey(scope, value) {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is required for authentication rate limiting.");
@@ -1525,7 +1539,7 @@ router.post("/forgot-password", async (req, res) => {
       const retryAfter = Math.max(cooldownLimit.retryAfter || 0, burstLimit.retryAfter || 0);
       return res.status(429).json({
         success: false,
-        message: "Too many password reset requests. Please wait before requesting another OTP.",
+        message: `Too many password reset requests. Please request another OTP in ${formatRateLimitWait(retryAfter)}.`,
         retry_after_seconds: retryAfter,
       });
     }
