@@ -63,12 +63,12 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Allow three authentication attempts per identifier/IP pair in 15 minutes.
-    // The fourth attempt is blocked for 15 minutes. The key is hashed before storage.
+    // Allow two authentication requests per identifier/IP pair in 15 minutes.
+    // The third request is blocked for 15 minutes. The key is hashed before storage.
     const loginPairLimit = await consumeAuthRateLimit(
       "login-identifier-ip",
       `${loginIdentifier.toLowerCase()}|${req.ip}`,
-      3,
+      2,
       15 * 60,
       15 * 60
     );
