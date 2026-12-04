@@ -50,8 +50,10 @@ BEGIN
 
   INSERT INTO public.auth_rate_limits
     (key_hash, window_started_at, request_count, blocked_until)
+  -- Start new counters at zero because the UPDATE below counts this request.
+  -- This keeps the database-backed limiter consistent with the in-memory fallback.
   VALUES
-    (p_key_hash, v_now, 1, NULL)
+    (p_key_hash, v_now, 0, NULL)
   ON CONFLICT (key_hash) DO NOTHING;
 
   SELECT * INTO v_row
