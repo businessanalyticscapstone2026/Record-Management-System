@@ -1619,7 +1619,7 @@ router.post("/forgot-password", async (req, res) => {
           },
           body: JSON.stringify({
             sender: {
-              name: process.env.BREVO_SENDER_NAME || "Record Management System",
+              name: process.env.BREVO_SENDER_NAME || "OSCA Bauan",
               email: process.env.BREVO_SENDER_EMAIL,
             },
             to: [
@@ -1627,12 +1627,12 @@ router.post("/forgot-password", async (req, res) => {
                 email: user.email,
               },
             ],
-            subject: "Record Management System - Password Reset OTP",
+            subject: "OSCA Bauan - Password Reset OTP",
             textContent:
               `Hello,\n\n` +
               `Your password reset code is: ${otp}\n\n` +
               `This code expires in 10 minutes. If you did not request a password reset, you can ignore this email.\n\n` +
-              `Record Management System`,
+              `OSCA Bauan\nOffice of the Senior Citizens Affairs\nMunicipality of Bauan`,
           }),
         }
       );
