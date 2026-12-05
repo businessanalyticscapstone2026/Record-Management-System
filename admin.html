@@ -683,15 +683,15 @@
     <p class="system-settings-updated" id="system-settings-updated" aria-live="polite"></p>
   </div>
 
-  <!-- MODULE D: DATABASE BACKUP & RECOVERY -->
+  <!-- MODULE D: BACKUP & RESTORE -->
   <div class="module" id="mod-backup">
     <header class="page-header">
       <div class="page-header__left">
         <div class="page-header__eyebrow">
-          <h1 class="page-header__title">Database Backup &amp; Recovery</h1><span
-            class="page-header__badge green">Encrypted</span>
+          <h1 class="page-header__title">Backup &amp; Restore</h1>
+          <span class="page-header__badge green">Protected</span>
         </div>
-        <p class="page-header__sub">Create encrypted backups and recover missing database records and uploaded applicant files</p>
+        <p class="page-header__sub">Save a copy of OSCA records and uploaded files, then use it if data is missing.</p>
       </div>
     </header>
 
@@ -699,32 +699,32 @@
       <article class="stat-card">
         <div class="stat-card__top">
           <div class="stat-card__icon-wrap iwrap-green"><i class="fi fi-rr-shield-check ic-green"></i></div>
-          <div class="stat-card__meta"><span class="stat-card__trend">SAVED ARCHIVES</span></div>
+          <div class="stat-card__meta"><span class="stat-card__trend">SAVED COPIES</span></div>
         </div>
         <div class="stat-card__body">
           <span class="stat-card__label">Saved Backups</span>
           <span class="stat-card__value" id="bk-health">0</span>
-          <span class="stat-card__sub">Encrypted recovery archives</span>
+          <span class="stat-card__sub">Number of saved copies of your system data</span>
         </div>
       </article>
       <article class="stat-card stat-card--warn">
         <div class="stat-card__top">
           <div class="stat-card__icon-wrap iwrap-warn"><i class="fi fi-rr-database ic-warn"></i></div>
-          <div class="stat-card__meta"><span class="stat-card__trend">LATEST BACKUP</span></div>
+          <div class="stat-card__meta"><span class="stat-card__trend">LATEST COPY</span></div>
         </div>
         <div class="stat-card__body">
-          <span class="stat-card__label">Database Rows in Latest Backup</span>
+          <span class="stat-card__label">Records Saved</span>
           <span class="stat-card__value" id="bk-storage">0</span>
-          <span class="stat-card__sub">Records exported from system tables</span>
+          <span class="stat-card__sub">Number of records in the most recent backup</span>
         </div>
       </article>
       <article class="stat-card">
         <div class="stat-card__top">
           <div class="stat-card__icon-wrap iwrap-blue"><i class="fi fi-rr-calendar ic-blue"></i></div>
-          <div class="stat-card__meta"><span class="stat-card__trend">INCLUDED FILES</span></div>
+          <div class="stat-card__meta"><span class="stat-card__trend">SAVED FILES</span></div>
         </div>
         <div class="stat-card__body">
-          <span class="stat-card__label">Uploaded Files in Latest Backup</span>
+          <span class="stat-card__label">Applicant Files Saved</span>
           <span class="stat-card__value" id="bk-next">0</span>
           <span class="stat-card__sub">Photos, signatures and supporting documents</span>
         </div>
@@ -735,9 +735,9 @@
           <div class="stat-card__meta"><span class="stat-card__trend">RESTORE STATUS</span></div>
         </div>
         <div class="stat-card__body">
-          <span class="stat-card__label">Latest Restore Point</span>
-          <span class="stat-card__value" id="bk-restore">0</span>
-          <span class="stat-card__sub">Encrypted archive available for recovery</span>
+          <span class="stat-card__label">Most Recent Backup</span>
+          <span class="stat-card__value" id="bk-restore">None</span>
+          <span class="stat-card__sub">Available copy that can be used to restore missing data</span>
         </div>
       </article>
     </div>
@@ -746,26 +746,25 @@
       <div class="content-card">
         <div class="content-card__header">
           <div>
-            <div class="content-card__title">Backup Management Console</div>
-            <div class="content-card__desc">Create point-in-time PostgreSQL snapshots</div>
+            <div class="content-card__title">Save a Backup</div>
+            <div class="content-card__desc">Create a safe copy of the records and files in the system.</div>
           </div>
         </div>
         <div class="content-card__body">
           <div class="alert alert-info" style="margin-bottom:16px">
             <svg viewBox="0 0 16 16" fill="currentColor">
-              <path
-                d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM7.25 4.75a.75.75 0 1 1 1.5 0v4.25a.75.75 0 1 1-1.5 0V4.75zm.75 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+              <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM7.25 4.75a.75.75 0 1 1 1.5 0v4.25a.75.75 0 1 1-1.5 0V4.75zm.75 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
             </svg>
             <div class="alert-content">
-              <div class="alert-title" id="bk-last-title">No successful backup has been created yet.</div>
-              <div class="alert-desc">Backups include supported database records and uploaded files from the private documents bucket. Recovery adds missing items and preserves existing data.</div>
+              <div class="alert-title" id="bk-last-title">No backup has been saved yet.</div>
+              <div class="alert-desc">A backup includes OSCA records, user details, photos, signatures and uploaded documents. Saving a backup will not change or remove anything in the system.</div>
             </div>
           </div>
           <button class="btn btn--primary" onclick="executeBackup()" id="btn-execute-backup" style="width:100%;justify-content:center">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" style="width:15px;height:15px;margin-right:8px">
-              <path d="M8 2a5.53 5.53 0 0 0-3.594 1.342c-.766.66-1.321 1.52-1.464 2.383C1.266 6.095 0 7.555 0 9.318 0 11.366 1.708 13 3.781 13h8.906C14.502 13 16 11.57 16 9.773c0-1.636-1.242-2.969-2.834-3.194C12.923 3.999 10.69 2 8 2zm2.354 6.854l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 1 1 .708-.708L7.5 9.293V5.5a.5.5 0 0 1 1 0v3.793l1.146-1.147a.5.5 0 0 1 .708.708z" />
+              <path d="M8 2a5.53 5.53 0 0 0-3.594 1.342c-.766.66-1.321 1.52-1.464 2.383C1.266 6.095 0 7.555 0 9.318 0 11.366 1.708 13 3.781 13h8.906C14.502 13 16 11.57 16 9.773c0-1.636-1.242-2.969-2.834-3.194C12.923 3.999 10.69 2 8 2zm2.354 6.854l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 1 1 .708-.708L7.5 9.293V5.5a.5.5 0 0 1 1 0v3.793l1.146-1.147a.5.5 0 0 1 .708.708z"/>
             </svg>
-            Execute Immediate Database Backup
+            Save Backup Now
           </button>
         </div>
       </div>
@@ -773,36 +772,36 @@
       <div class="content-card">
         <div class="content-card__header">
           <div>
-            <div class="content-card__title">Backup Security &amp; Coverage</div>
-            <div class="content-card__desc">What is included in each saved recovery archive</div>
+            <div class="content-card__title">What Is Included?</div>
+            <div class="content-card__desc">Each backup keeps a copy of the following information.</div>
           </div>
         </div>
         <div class="content-card__body">
           <div class="toggle-row">
             <div class="toggle-info">
-              <div class="toggle-info__label">Encrypted Backup Archive</div>
-              <div class="toggle-info__desc">AES-256-GCM encryption before storage</div>
+              <div class="toggle-info__label">OSCA Records</div>
+              <div class="toggle-info__desc">Applications, senior citizen profiles, user accounts and activity records</div>
+            </div>
+            <span class="badge badge-approved">Included</span>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-info__label">Uploaded Files</div>
+              <div class="toggle-info__desc">Applicant photos, signatures, IDs and supporting documents</div>
+            </div>
+            <span class="badge badge-approved">Included</span>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-info__label">Data Protection</div>
+              <div class="toggle-info__desc">Saved copies are protected so their contents cannot be easily read by others</div>
             </div>
             <span class="badge badge-approved">Enabled</span>
           </div>
-          <div class="toggle-row">
-            <div class="toggle-info">
-              <div class="toggle-info__label">Database Records</div>
-              <div class="toggle-info__desc">Applications, profiles, membership, status, users and audit records</div>
-            </div>
-            <span class="badge badge-approved">Included</span>
-          </div>
-          <div class="toggle-row">
-            <div class="toggle-info">
-              <div class="toggle-info__label">Uploaded Applicant Files</div>
-              <div class="toggle-info__desc">Photos, signatures, IDs and supporting documents in Supabase Storage</div>
-            </div>
-            <span class="badge badge-approved">Included</span>
-          </div>
           <div class="alert alert-info" style="margin-top:14px">
             <div class="alert-content">
-              <div class="alert-title">Non-destructive recovery</div>
-              <div class="alert-desc">Existing database rows and uploaded files are preserved. Recovery only adds items that are missing.</div>
+              <div class="alert-title">Your current records are kept safe</div>
+              <div class="alert-desc">Restoring a backup only brings back records or files that are missing. It does not replace information that is already in the system.</div>
             </div>
           </div>
         </div>
@@ -812,51 +811,49 @@
     <div class="data-table-card" style="margin-bottom:16px">
       <div class="table-header">
         <div>
-          <div class="table-header__title">Backup History Log</div>
-          <div class="table-header__desc">Encrypted database archives with uploaded-file manifests</div>
+          <div class="table-header__title">Saved Backup History</div>
+          <div class="table-header__desc">View the date, size and contents of each saved copy.</div>
         </div>
       </div>
       <table class="data-table">
         <thead>
           <tr>
             <th onclick="sortTable('backup-history-tbody',0,this)">Date &amp; Time <span class="sort-icon">↕</span></th>
-            <th onclick="sortTable('backup-history-tbody',1,this)">Type <span class="sort-icon">↕</span></th>
-            <th onclick="sortTable('backup-history-tbody',2,this)">File Size <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('backup-history-tbody',1,this)">Backup Type <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('backup-history-tbody',2,this)">Size <span class="sort-icon">↕</span></th>
             <th onclick="sortTable('backup-history-tbody',3,this)">Status <span class="sort-icon">↕</span></th>
-            <th>Contents</th>
+            <th>What Was Saved</th>
             <th style="text-align:right">Action</th>
           </tr>
         </thead>
-        <tbody id="backup-history-tbody"><!-- populated by renderBackupHistory() --></tbody>
+        <tbody id="backup-history-tbody"></tbody>
       </table>
     </div>
 
     <div class="content-card">
       <div class="content-card__header">
         <div>
-          <div class="content-card__title">Disaster Recovery Module</div>
-          <div class="content-card__desc">Restore the database in case of emergency data loss</div>
+          <div class="content-card__title">Restore Missing Data</div>
+          <div class="content-card__desc">Use a saved backup if records or uploaded files are missing.</div>
         </div>
-        <span class="small-pill small-pill--danger">Restricted</span>
+        <span class="small-pill small-pill--danger">Admin Only</span>
       </div>
       <div class="content-card__body">
         <div class="alert alert-warn" style="margin-bottom:16px">
           <svg viewBox="0 0 16 16" fill="currentColor">
-            <path
-              d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z" />
+            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
           </svg>
           <div class="alert-content">
-            <div class="alert-title">Non-destructive recovery</div>
-            <div class="alert-desc">Only missing records and uploaded files are restored. Existing data is preserved.
-            </div>
+            <div class="alert-title">Restoring a backup will not erase existing records.</div>
+            <div class="alert-desc">Only information that is missing will be added back. Please choose the backup you want to use.</div>
           </div>
         </div>
         <div class="form-actions">
-          <select class="filter-select" id="restore-point-select" style="height:36px;max-width:320px">
-            <!-- Options bound to BACKUP_HISTORY by renderRestorePoints() (admin.js) -->
+          <select class="filter-select" id="restore-point-select" style="height:36px;max-width:320px" aria-label="Choose a saved backup">
+            <option value="">No saved backups available</option>
           </select>
-          <button class="btn btn--danger" onclick="initiateRestore()">Initiate Database Restoration</button>
-          <button class="btn btn--ghost" onclick="verifyRestorePoint()">Refresh Backup History</button>
+          <button class="btn btn--danger" onclick="initiateRestore()">Restore Missing Data</button>
+          <button class="btn btn--ghost" onclick="verifyRestorePoint()">Refresh List</button>
         </div>
       </div>
     </div>
@@ -866,11 +863,9 @@
   <div class="backup-progress-modal" id="backup-progress-modal" hidden>
     <div class="backup-progress-modal__backdrop"></div>
     <section class="backup-progress-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="backup-progress-title" aria-describedby="backup-progress-stage">
-      <div class="backup-progress-modal__icon" aria-hidden="true">
-        <i class="fi fi-rr-database"></i>
-      </div>
-      <div class="backup-progress-modal__eyebrow">BACKUP &amp; RECOVERY</div>
-      <h2 id="backup-progress-title">Creating encrypted backup</h2>
+      <div class="backup-progress-modal__icon" aria-hidden="true"><i class="fi fi-rr-database"></i></div>
+      <div class="backup-progress-modal__eyebrow">SAVING A BACKUP</div>
+      <h2 id="backup-progress-title">Saving a copy of your system data</h2>
       <div class="backup-progress-modal__status-row">
         <span id="backup-progress-status" class="backup-progress-status">In progress</span>
         <strong id="backup-progress-percent">0%</strong>
@@ -878,11 +873,11 @@
       <div class="backup-progress-track" role="progressbar" aria-label="Backup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="backup-progress-track__bar" id="backup-progress-bar"></div>
       </div>
-      <p class="backup-progress-modal__stage" id="backup-progress-stage">Preparing secure backup…</p>
-      <p class="backup-progress-modal__detail" id="backup-progress-detail">Preparing backup tasks</p>
+      <p class="backup-progress-modal__stage" id="backup-progress-stage">Preparing your backup…</p>
+      <p class="backup-progress-modal__detail" id="backup-progress-detail">Getting records and files ready</p>
       <div class="backup-progress-modal__footer">
-        <span id="backup-progress-note">Please keep this page open while the backup is running.</span>
-        <button type="button" class="btn btn--danger" id="backup-cancel-button" onclick="cancelBackupNow()">Cancel Backup</button>
+        <span id="backup-progress-note">Please keep this page open until the backup is finished.</span>
+        <button type="button" class="btn btn--danger" id="backup-cancel-button" onclick="cancelBackupNow()">Cancel</button>
       </div>
     </section>
   </div>
@@ -891,23 +886,21 @@
   <div class="backup-progress-modal" id="restore-progress-modal" hidden>
     <div class="backup-progress-modal__backdrop"></div>
     <section class="backup-progress-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="restore-progress-title" aria-describedby="restore-progress-stage">
-      <div class="backup-progress-modal__icon" aria-hidden="true">
-        <i class="fi fi-rr-shield-check"></i>
-      </div>
-      <div class="backup-progress-modal__eyebrow">BACKUP &amp; RECOVERY</div>
-      <h2 id="restore-progress-title">Recovering missing records and files</h2>
+      <div class="backup-progress-modal__icon" aria-hidden="true"><i class="fi fi-rr-shield-check"></i></div>
+      <div class="backup-progress-modal__eyebrow">RESTORING MISSING DATA</div>
+      <h2 id="restore-progress-title">Restoring missing records and files</h2>
       <div class="backup-progress-modal__status-row">
         <span id="restore-progress-status" class="backup-progress-status">In progress</span>
         <strong id="restore-progress-percent">0%</strong>
       </div>
-      <div class="backup-progress-track" role="progressbar" aria-label="Recovery progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="backup-progress-track" role="progressbar" aria-label="Restore progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="backup-progress-track__bar" id="restore-progress-bar"></div>
       </div>
-      <p class="backup-progress-modal__stage" id="restore-progress-stage">Preparing recovery…</p>
-      <p class="backup-progress-modal__detail" id="restore-progress-detail">Validating backup and preparing recovery</p>
+      <p class="backup-progress-modal__stage" id="restore-progress-stage">Preparing to restore missing data…</p>
+      <p class="backup-progress-modal__detail" id="restore-progress-detail">Checking the saved backup</p>
       <div class="backup-progress-modal__footer">
-        <span id="restore-progress-note">Please keep this page open while missing records and files are restored.</span>
-        <button type="button" class="btn btn--danger" id="restore-cancel-button" onclick="cancelRestoreNow()">Cancel Recovery</button>
+        <span id="restore-progress-note">Please keep this page open until the restore is finished.</span>
+        <button type="button" class="btn btn--danger" id="restore-cancel-button" onclick="cancelRestoreNow()">Cancel</button>
       </div>
     </section>
   </div>
