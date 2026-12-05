@@ -1468,6 +1468,87 @@ function clearAuthSession() {
   catch (_err) { }
 }
 
+const BROWSER_LOGIN_LOCK_KEY = 'oscaActiveBrowserLogin';
+const BROWSER_LOGIN_LOCK_TTL = 10 * 60 * 1000;
+
+function browserAccountKey(user) {
+  return String(user?.id || user?.username || '').trim().toLowerCase();
+}
+
+function readBrowserLoginLock() {
+  try {
+    const raw = localStorage.getItem(BROWSER_LOGIN_LOCK_KEY);
+    if (!raw) return null;
+    const lock = JSON.parse(raw);
+    if (!lock || !lock.accountKey || !lock.expiresAt || lock.expiresAt <= Date.now()) {
+      localStorage.removeItem(BROWSER_LOGIN_LOCK_KEY);
+      return null;
+    }
+    return lock;
+  } catch (_) {
+    return null;
+  }
+}
+
+function claimBrowserLoginLock(user) {
+  const accountKey = browserAccountKey(user);
+  if (!accountKey) return { ok: false };
+  const existing = readBrowserLoginLock();
+  if (existing && existing.accountKey !== accountKey) {
+    return { ok: false, lock: existing };
+  }
+  const lock = {
+    accountKey,
+    username: String(user.username || ''),
+    sessionId: existing?.accountKey === accountKey ? existing.sessionId : (window.crypto?.randomUUID?.() || String(Date.now()) + Math.random()),
+    expiresAt: Date.now() + BROWSER_LOGIN_LOCK_TTL
+  };
+  try {
+    localStorage.setItem(BROWSER_LOGIN_LOCK_KEY, JSON.stringify(lock));
+    const confirmed = readBrowserLoginLock();
+    return { ok: confirmed?.accountKey === accountKey, lock: confirmed };
+  } catch (_) {
+    return { ok: false };
+  }
+}
+
+function refreshBrowserLoginLock() {
+  const raw = readAuthSession();
+  if (!raw) return;
+  try {
+    const session = JSON.parse(raw);
+    const lock = readBrowserLoginLock();
+    if (lock && lock.accountKey === browserAccountKey(session)) {
+      lock.expiresAt = Date.now() + BROWSER_LOGIN_LOCK_TTL;
+      localStorage.setItem(BROWSER_LOGIN_LOCK_KEY, JSON.stringify(lock));
+    }
+  } catch (_) {}
+}
+
+function releaseBrowserLoginLock() {
+  const raw = readAuthSession();
+  if (!raw) return;
+  try {
+    const session = JSON.parse(raw);
+    const lock = readBrowserLoginLock();
+    if (lock && lock.accountKey === browserAccountKey(session)) {
+      localStorage.removeItem(BROWSER_LOGIN_LOCK_KEY);
+    }
+  } catch (_) {}
+}
+
+window.refreshBrowserLoginLock = refreshBrowserLoginLock;
+window.releaseBrowserLoginLock = releaseBrowserLoginLock;
+
+window.addEventListener('storage', (event) => {
+  if (event.key !== BROWSER_LOGIN_LOCK_KEY || event.newValue !== null) return;
+  // A sign-out in one tab ends this browser's shared account session in other tabs.
+  if (PAGE !== 'login' && readAuthSession()) {
+    clearAuthSession();
+    location.href = 'login.html?loggedout=1';
+  }
+});
+
 const ROLE_PERMS = {
   Admin: { approve: true, reject: true, print: true, userMgmt: true, export: true, viewPII: true, settings: true, idMakerDashboard: true },
   Staff: { approve: true, reject: true, print: true, userMgmt: false, export: true, viewPII: true, settings: false, idMakerDashboard: false },
@@ -2446,6 +2527,13 @@ async function handleLogin(event) {
     return;
   }
 
+  // Prevent a different OSCA account from signing in within this browser profile.
+  const currentBrowserLock = readBrowserLoginLock();
+  if (currentBrowserLock && currentBrowserLock.accountKey !== username.trim().toLowerCase()) {
+    showFieldError('login-password', 'Another account is already signed in on this browser. Please sign out first.');
+    return;
+  }
+
   // Show spinner
   const btn =
     document.getElementById('login-submit-btn');
@@ -2498,6 +2586,14 @@ async function handleLogin(event) {
 
     const user = result.user;
     const token = result.token;
+
+    // Claim the browser-local lock only after credentials are verified.
+    const browserLockResult = claimBrowserLoginLock(user);
+    if (!browserLockResult.ok) {
+      if (btn) btn.classList.remove('loading');
+      showFieldError('login-password', 'Another account is already signed in on this browser. Please sign out first.');
+      return;
+    }
 
     // Make sure the backend actually returned a token
     if (!token) {
@@ -9443,6 +9539,7 @@ async function logout(reason = 'manual') {
     console.error('Unable to send logout audit event:', error);
   }
 
+  releaseBrowserLoginLock();
   clearAuthSession();
   CURRENT_USER = null;
   CURRENT_ROLE = 'Staff';
