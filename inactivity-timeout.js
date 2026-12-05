@@ -65,6 +65,16 @@
      SESSION CLEAR  (mirrors app.js clearAuthSession but also covers authToken)
   ═══════════════════════════════════════════════════════════════════════════ */
   function _clearAllSessions() {
+    // Release this account's browser-local login lock before clearing its session.
+    try {
+      const raw = sessionStorage.getItem('senioridAuth') || localStorage.getItem('senioridAuth');
+      const session = raw ? JSON.parse(raw) : null;
+      const lock = JSON.parse(localStorage.getItem('oscaActiveBrowserLogin') || 'null');
+      const accountKey = String(session?.id || session?.username || '').trim().toLowerCase();
+      if (lock && accountKey && lock.accountKey === accountKey) {
+        localStorage.removeItem('oscaActiveBrowserLogin');
+      }
+    } catch (_) {}
     // Primary session blob used by this app
     try { sessionStorage.removeItem('senioridAuth'); } catch (_) {}
     try { localStorage.removeItem('senioridAuth');   } catch (_) {}
@@ -270,6 +280,7 @@
      ACTIVITY HANDLER
   ═══════════════════════════════════════════════════════════════════════════ */
   function _onActivity() {
+    if (typeof window.refreshBrowserLoginLock === 'function') window.refreshBrowserLoginLock();
     if (_isWarning) { _dismissWarning(); return; }
     _resetTimers();
     try { localStorage.setItem(LS_ACTIVITY_KEY, Date.now().toString()); } catch (_) {}
