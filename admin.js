@@ -5113,7 +5113,7 @@ function renderBackupHistory() {
   const tbody = document.getElementById("backup-history-tbody");
   if (!tbody) return;
   if (!BACKUP_HISTORY.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No saved backups yet. Create an encrypted backup to establish a recovery point.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No backups have been saved yet. Select “Save Backup Now” to create your first copy.</td></tr>';
     return;
   }
   tbody.innerHTML = BACKUP_HISTORY.map(backup => {
@@ -5122,7 +5122,7 @@ function renderBackupHistory() {
     const files = Number(backup.fileCount || 0).toLocaleString();
     const trackedFiles = Number(backup.totalTrackedFileCount || backup.fileCount || 0).toLocaleString();
     const isIncremental = backup.backupType === "incremental";
-    const backupLabel = isIncremental ? "Encrypted incremental backup" : "Encrypted full backup";
+    const backupLabel = isIncremental ? "Additional backup" : "Full backup";
     const fileSummary = isIncremental
       ? files + " new files · " + trackedFiles + " tracked"
       : files + " files";
@@ -5156,11 +5156,11 @@ function renderRestorePoints() {
 function executeBackup() {
   if (backupIsRunning) return;
   openConfirmModal({
-    title: "Create a new encrypted system backup?",
-    desc: "The system will export supported database records and every uploaded file in the private documents bucket.",
+    title: "Save a new backup?",
+    desc: "The system will save a copy of OSCA records and uploaded applicant files.",
     alertTitle: "Existing data will not be changed",
-    alertDesc: "The backup is encrypted before it is saved. The process may take a few minutes depending on the number and size of uploaded files.",
-    confirmLabel: "Create Backup",
+    alertDesc: "Your saved copy is protected. This may take a few minutes, depending on the number and size of files.",
+    confirmLabel: "Save Backup",
     danger: false,
     onConfirm: runBackupNow
   });
@@ -5172,7 +5172,7 @@ function showBackupProgressModal() {
     modal.hidden = false;
     document.body.classList.add("backup-progress-open");
   }
-  updateBackupProgressUI({ percent: 1, stage: "Starting secure backup…", status: "running" });
+  updateBackupProgressUI({ percent: 1, stage: "Preparing your backup…", status: "running" });
 }
 
 function updateBackupProgressUI(progress = {}) {
@@ -5187,7 +5187,7 @@ function updateBackupProgressUI(progress = {}) {
     bar.style.width = percent + "%";
     bar.setAttribute("aria-valuenow", String(percent));
   }
-  if (stage) stage.textContent = progress.stage || "Preparing backup…";
+  if (stage) stage.textContent = progress.stage || "Preparing your backup…";
   if (status) {
     status.textContent = progress.status === "failed" ? "Failed" :
       progress.status === "completed" ? "Completed" :
@@ -5308,10 +5308,10 @@ async function runBackupNow() {
   const button = document.getElementById("btn-execute-backup");
   if (button) {
     button.disabled = true;
-    button.textContent = "Creating encrypted backup…";
+    button.textContent = "Saving backup…";
   }
   showBackupProgressModal();
-  showToast("Creating encrypted backup of database records and uploaded files…", "info");
+  showToast("Saving a copy of OSCA records and uploaded files…", "info");
   await refreshBackupProgress();
   try {
     const response = await fetch(ADMIN_BACKUPS_API, {
@@ -5320,7 +5320,7 @@ async function runBackupNow() {
       body: JSON.stringify({})
     });
     const result = await response.json();
-    if (!response.ok || !result.success) throw new Error(result.message || "Backup could not be started.");
+    if (!response.ok || !result.success) throw new Error(result.message || "The backup could not be started. Please try again.");
 
     // The backend now runs the backup as a background job. Keep this page
     // updated by polling until the backend reports a terminal state.
@@ -5354,7 +5354,7 @@ async function runBackupNow() {
     }
 
     updateBackupProgressUI({ ...progress, percent: 100, stage: "Backup completed and saved successfully", status: "completed" });
-    showToast("Backup created successfully. Database records and uploaded files were included.", "success");
+    showToast("Backup saved successfully. Your records and uploaded files are included.", "success");
     await loadSystemBackups();
     window.setTimeout(closeBackupProgressModal, 1200);
   } catch (error) {
@@ -5374,7 +5374,7 @@ async function runBackupNow() {
     backupCancelRequestedByUser = false;
     if (button) {
       button.disabled = false;
-      button.textContent = "Execute Immediate Database Backup";
+      button.textContent = "Save Backup Now";
     }
   }
 }
@@ -5386,11 +5386,11 @@ function restoreFromHistory(backupId) {
     return;
   }
   openConfirmModal({
-    title: "Recover missing records and uploaded files?",
+    title: "Restore missing records and files?",
     desc: "Selected backup: " + formatBackupDate(backup.createdAt),
-    alertTitle: "Non-destructive recovery",
-    alertDesc: "Only missing records and files will be restored. Existing database records and uploaded files will be preserved and will not be overwritten.",
-    confirmLabel: "Recover Missing Data",
+    alertTitle: "Your existing information will be kept",
+    alertDesc: "Only records and files that are missing will be added. Information already in the system will not be replaced.",
+    confirmLabel: "Restore Missing Data",
     danger: false,
     onConfirm: () => runRestore(backupId)
   });
@@ -5410,7 +5410,7 @@ function showRestoreProgressModal() {
   const modal = document.getElementById("restore-progress-modal");
   if (modal) modal.hidden = false;
   document.body.classList.add("backup-progress-open");
-  updateRestoreProgressUI({ percent: 1, stage: "Starting non-destructive recovery", status: "running" });
+  updateRestoreProgressUI({ percent: 1, stage: "Preparing to restore missing data", status: "running" });
 }
 
 function updateRestoreProgressUI(progress = {}) {
@@ -5446,7 +5446,7 @@ function updateRestoreProgressUI(progress = {}) {
         progress.status === "cancelled" ? " is-cancelled" :
           progress.status === "completed" ? " is-complete" : "");
   }
-  if (stage) stage.textContent = progress.stage || "Restoring missing data…";
+  if (stage) stage.textContent = progress.stage || "Restoring missing records and files…";
 
   const parts = [];
   if (Number.isFinite(Number(progress.completedTables)) && progress.totalTables) {
