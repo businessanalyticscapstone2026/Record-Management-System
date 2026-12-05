@@ -628,6 +628,67 @@
       }
     });
 
+
+    // Keep server-issued authentication cooldowns visible as a live countdown.
+    const formatCooldownClock = seconds => {
+      const value = Math.max(0, Math.ceil(Number(seconds) || 0));
+      return String(Math.floor(value / 60)).padStart(2, "0") + ":" +
+        String(value % 60).padStart(2, "0");
+    };
+    let cooldownInterval = null;
+    function startCooldownCountdown(seconds, target = resetStatus) {
+      const deadline = Date.now() + Math.max(1, Number(seconds) || 1) * 1000;
+      try { sessionStorage.setItem("osca-auth-cooldown-until", String(deadline)); } catch (_) {}
+      if (cooldownInterval) clearInterval(cooldownInterval);
+      const render = () => {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (target) target.textContent = "Please try again in " + formatCooldownClock(remaining) + ".";
+        if (remaining <= 0) {
+          clearInterval(cooldownInterval);
+          cooldownInterval = null;
+          try { sessionStorage.removeItem("osca-auth-cooldown-until"); } catch (_) {}
+        }
+      };
+      render();
+      cooldownInterval = setInterval(render, 1000);
+    }
+
+    // Persist a cooldown deadline across refreshes and update login error notices.
+    try {
+      const savedDeadline = Number(sessionStorage.getItem("osca-auth-cooldown-until") || 0);
+      if (savedDeadline > Date.now()) {
+        const remaining = Math.ceil((savedDeadline - Date.now()) / 1000);
+        startCooldownCountdown(remaining, null);
+      }
+    } catch (_) {}
+
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await nativeFetch(...args);
+      if (response.status === 429) {
+        const payload = await response.clone().json().catch(() => null);
+        if (payload && Number(payload.retry_after_seconds) > 0) {
+          const deadline = Date.now() + Number(payload.retry_after_seconds) * 1000;
+          try { sessionStorage.setItem("osca-auth-cooldown-until", String(deadline)); } catch (_) {}
+          if (String(args[0] || "").includes("/api/auth/login")) {
+            const updateLoginNotice = () => {
+              const container = document.getElementById("toast-container");
+              const notice = [...(container?.children || [])].find(el =>
+                /Too many login attempts/i.test(el.textContent || "")
+              );
+              if (!notice) return;
+              const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+              notice.textContent = "Too many login attempts. Please try again in " + formatCooldownClock(remaining) + ".";
+              if (remaining <= 0) clearInterval(loginNoticeTimer);
+            };
+            let loginNoticeTimer = setInterval(updateLoginNotice, 1000);
+            setTimeout(updateLoginNotice, 0);
+          }
+        }
+      }
+      return response;
+    };
+
     const RESET_API_BASE = window.location.origin;
 
     const resetModal = document.getElementById("forgot-password-modal");
@@ -674,6 +735,10 @@
         const data = await response.json();
 
         if (!response.ok || !data.success) {
+          if (response.status === 429 && Number(data.retry_after_seconds) > 0) {
+            startCooldownCountdown(data.retry_after_seconds, resetStatus);
+            return;
+          }
           throw new Error(data.message || "Unable to request an OTP.");
         }
 
