@@ -2529,7 +2529,7 @@ async function handleLogin(event) {
 
   // Prevent a different OSCA account from signing in within this browser profile.
   const currentBrowserLock = readBrowserLoginLock();
-  if (currentBrowserLock && currentBrowserLock.accountKey !== username.trim().toLowerCase()) {
+  if (currentBrowserLock && String(currentBrowserLock.username || '').trim().toLowerCase() !== username.trim().toLowerCase()) {
     showFieldError('login-password', 'Another account is already signed in on this browser. Please sign out first.');
     return;
   }
