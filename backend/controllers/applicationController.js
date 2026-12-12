@@ -2723,6 +2723,67 @@ const updateApplicationRemarks = async (req, res) => {
   }
 };
 
+const updateApplicationClassification = async (req, res) => {
+  try {
+    const applicationId = String(req.params.applicationId || "").trim();
+    const field = String(req.body?.field || "").trim();
+    const rawValue = req.body?.value;
+    const value = rawValue == null ? null : String(rawValue).trim() || null;
+    const allowedFields = {
+      registration_status: ["Registered", "Not Registered"],
+      location_status: ["Transferred", "Unlocated"],
+      condition_status: ["Bedridden", "Deceased"],
+    };
+
+    if (!applicationId) {
+      return res.status(400).json({ success: false, message: "Application ID is required." });
+    }
+    if (!Object.prototype.hasOwnProperty.call(allowedFields, field)) {
+      return res.status(400).json({ success: false, message: "Select a valid classification field." });
+    }
+    if (value !== null && !allowedFields[field].includes(value)) {
+      return res.status(400).json({ success: false, message: "Select a valid classification value." });
+    }
+
+    const { data: updatedApplication, error } = await supabase
+      .from("applications")
+      .update({ [field]: value })
+      .eq("application_id", applicationId)
+      .select("application_id, registration_status, location_status, condition_status")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!updatedApplication) {
+      return res.status(404).json({ success: false, message: "Application not found." });
+    }
+
+    await createAuditLogFromRequest(req, {
+      action: "APPLICATION_CLASSIFICATION_UPDATED",
+      entityType: "APPLICATION",
+      entityId: applicationId,
+      details: `${field.replace(/_/g, " ")} changed to "${updatedApplication[field] || "Not set"}".`,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Record classification updated successfully.",
+      applicationId: updatedApplication.application_id,
+      classification: {
+        registration_status: updatedApplication.registration_status,
+        location_status: updatedApplication.location_status,
+        condition_status: updatedApplication.condition_status,
+      },
+    });
+  } catch (error) {
+    console.error("Error updating record classification:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update record classification.",
+      error: error.message,
+    });
+  }
+};
+
 const updateMembershipStatus = async (req, res) => {
   try {
     const applicationId = req.params.applicationId;
@@ -2975,6 +3036,16 @@ const importApplicantRecords = async (req, res) => {
       const isDeceased = remarkParts.some(part => ["deceased", "dead"].includes(normalizeText(part))) ||
         normalizeText(source.membership_status || "") === "deceased";
       const membershipStatus = isDeceased ? "Deceased" : "Active";
+      const normalizedClassificationRemarks = normalizeText(normalizedImportedRemark || "");
+      const importedRegistrationStatus = /non registered|not registered/.test(normalizedClassificationRemarks)
+        ? "Not Registered"
+        : "Registered";
+      const importedLocationStatus = /transferred/.test(normalizedClassificationRemarks)
+        ? "Transferred"
+        : (/unlocated|not located/.test(normalizedClassificationRemarks) ? "Unlocated" : null);
+      const importedConditionStatus = /bedridden|bed ridden/.test(normalizedClassificationRemarks)
+        ? "Bedridden"
+        : (isDeceased ? "Deceased" : null);
       const applicationRecord = {
         ...(internalApplicationId ? { application_id: internalApplicationId } : {}),
         first_name: firstName, middle_name: middleName || null, surname,
@@ -2986,7 +3057,11 @@ const importApplicantRecords = async (req, res) => {
         legacy_reference: legacyReference, sss_id_number: source.sss_id_number || null,
         philhealth_id_number: source.philhealth_id_number || null, gsis_id_number: source.gsis_id_number || null,
         tin_id_number: source.tin_id_number || null, contact_number: source.contact_number || null,
-        remarks: normalizedImportedRemark, membership_status: membershipStatus, application_type: source.application_type || "New", created_at: createdAt
+        remarks: normalizedImportedRemark,
+        registration_status: importedRegistrationStatus,
+        location_status: importedLocationStatus,
+        condition_status: importedConditionStatus,
+        membership_status: membershipStatus, application_type: source.application_type || "New", created_at: createdAt
       };
 
       const insertedTables = [];
@@ -3297,6 +3372,7 @@ module.exports = {
   reviewApplicationResidency,
   updateApplicationStatus,
   updateApplicationRemarks,
+  updateApplicationClassification,
   updateMembershipStatus,
   updateDocumentAuthentication,
   approveAllDocumentAuthentications,

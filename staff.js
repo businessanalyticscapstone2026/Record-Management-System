@@ -4344,8 +4344,7 @@ function renderLiveApplications(applications) {
       ? '<span class="status-pill status-pill--pending" title="The ID photo did not match, but the latest submitted photo did. Staff must manually review this application.">Face review required</span>'
       : '';
     const statusHtml = typeof buildStatusSelect === 'function' ? buildStatusSelect(id, status) : `<span class="status-select__label">${escapeApplicationHtml(status)}</span>`;
-    const remarks = String(application.remarks || '').trim();
-    const remarksHtml = buildApplicationRemarksSelect(id, remarks);
+    const classificationHtml = buildApplicationClassificationControls(id, application);
 
     const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('');
     const barangay = application.barangay_district || application.barangay || '';
@@ -4354,7 +4353,7 @@ function renderLiveApplications(applications) {
       <td style="width:36px;text-align:center"><input type="checkbox" class="row-check" data-app-id="${escapeApplicationHtml(id)}" aria-label="Select ${escapeApplicationHtml(name)}" ${STAFF_SELECTED_APP_IDS.has(String(id)) ? 'checked' : ''}  /></td>
       <td data-label="Applicant"><div class="applicant-cell"><div class="applicant-avatar">${escapeApplicationHtml(initials)}</div><div class="applicant-info"><span class="applicant-name">${escapeApplicationHtml(name)}</span><span class="applicant-id">${escapeApplicationHtml(id)}</span></div></div></td>
       <td data-label="Submitted"><span class="cell-text">${escapeApplicationHtml(formatStaffDate(getApplicationSubmittedDate(application)))}</span></td>
-      <td data-label="Documents"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px">${docs}${faceReview}</div></td><td data-label="Stage">${statusHtml}</td><td data-label="Remarks">${remarksHtml}</td>
+      <td data-label="Documents"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px">${docs}${faceReview}</div></td><td data-label="Stage">${statusHtml}</td><td data-label="Record Classification">${classificationHtml}</td>
       <td data-label="Days Pending" style="text-align:center"><span class="cell-text">${days === null ? '—' : Math.floor(days).toLocaleString()}</span></td>
       <td style="text-align:center"><button type="button" class="row-action-eye" onclick="event.stopPropagation();openApplicationDetail('${escapeApplicationHtml(id)}')" title="View applicant" aria-label="View applicant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="10" r="3"/></svg></button></td></tr>`;
   }).join('');
@@ -4388,32 +4387,93 @@ const APPLICATION_REMARKS_CONFIG = {
   'Non-registered': { icon: 'x', color: '#DC2626', path: '<path d="m4 4 12 12M16 4 4 16"/>' }
 };
 
-function buildApplicationRemarksSelect(applicationId, currentRemarks) {
-  const options = Object.keys(APPLICATION_REMARKS_CONFIG).map(label => {
-    const config = APPLICATION_REMARKS_CONFIG[label];
-    const active = label === currentRemarks ? ' active' : '';
-    return `<button type="button" class="status-select__option${active}" data-remark="${label}" data-color="${config.color}" data-icon="${config.icon}" onclick="selectApplicationRemarkOption(this,event)">
-      <span class="status-select__option-icon" style="color:${config.color}">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${config.path}</svg>
-      </span>
-      <span>${label}</span>
-    </button>`;
-  }).join('');
-  const remarkValue = String(currentRemarks || '').trim();
-  const selected = APPLICATION_REMARKS_CONFIG[remarkValue];
-  // Historical workbooks may contain free-text remarks outside the standard
-  // dropdown values. Display the original text instead of showing a blank prompt.
-  const label = selected ? remarkValue : (remarkValue || 'Select remark');
-  const color = selected ? selected.color : '#64748B';
-  const path = selected ? selected.path : '<circle cx="10" cy="10" r="6"/><path d="M10 7v3m0 3h.01"/>';
-  return `<div class="status-select remarks-select" data-app-id="${escapeApplicationHtml(applicationId)}" data-previous-value="${escapeApplicationHtml(currentRemarks)}">
-    <button type="button" class="status-select__trigger" onclick="toggleApplicationRemarksSelect(this,event)" aria-label="Remarks: ${escapeApplicationHtml(label)}">
-      <span class="status-select__icon" style="color:${color}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>
-      <span class="status-select__label">${escapeApplicationHtml(label)}</span>
-      <svg class="status-select__arrow" viewBox="0 0 12 12" fill="currentColor"><path d="M3 4l3 3 3-3"/></svg>
-    </button>
-    <div class="status-select__menu remarks-select__menu">${options}</div>
+const APPLICATION_CLASSIFICATION_FIELDS = {
+  registration_status: {
+    label: 'Registration',
+    options: ['Registered', 'Not Registered']
+  },
+  location_status: {
+    label: 'Residence / Location',
+    options: ['Transferred', 'Unlocated']
+  },
+  condition_status: {
+    label: 'Condition / Life Status',
+    options: ['Bedridden', 'Deceased']
+  }
+};
+
+function buildApplicationClassificationControls(applicationId, application) {
+  return `<div class="record-classification-controls" data-app-id="${escapeApplicationHtml(applicationId)}">
+    ${Object.entries(APPLICATION_CLASSIFICATION_FIELDS).map(([field, config]) => {
+      const current = String(application?.[field] || '').trim();
+      const options = config.options.map(option =>
+        `<option value="${option}" ${current === option ? 'selected' : ''}>${option}</option>`
+      ).join('');
+      return `<label class="record-classification-field">
+        <span>${config.label}</span>
+        <select aria-label="${config.label}" data-app-id="${escapeApplicationHtml(applicationId)}"
+          data-classification-field="${field}" data-previous-value="${escapeApplicationHtml(current)}"
+          onchange="updateApplicationClassification(this)">
+          <option value="">Not set</option>${options}
+        </select>
+      </label>`;
+    }).join('')}
   </div>`;
+}
+
+async function updateApplicationClassification(select) {
+  if (!select) return;
+  const applicationId = String(select.dataset.appId || '').trim();
+  const field = String(select.dataset.classificationField || '').trim();
+  const config = APPLICATION_CLASSIFICATION_FIELDS[field];
+  const value = String(select.value || '').trim();
+  const previous = String(select.dataset.previousValue || '').trim();
+  if (!applicationId || !config || (value && !config.options.includes(value))) {
+    select.value = previous;
+    return;
+  }
+
+  select.disabled = true;
+  try {
+    const response = await fetch(
+      `${STAFF_API_BASE}/api/applications/${encodeURIComponent(applicationId)}/classification`,
+      {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ field, value: value || null })
+      }
+    );
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || 'Failed to update record classification.');
+    }
+
+    const savedValue = result.classification?.[field] || '';
+    select.value = savedValue;
+    select.dataset.previousValue = savedValue;
+
+    if (typeof LIVE_APPLICATIONS !== 'undefined' && Array.isArray(LIVE_APPLICATIONS)) {
+      const application = LIVE_APPLICATIONS.find(item =>
+        String(item.application_id || item.id) === applicationId
+      );
+      if (application) application[field] = savedValue || null;
+    }
+    if (typeof APP_DB !== 'undefined' && APP_DB[applicationId]) {
+      APP_DB[applicationId][field] = savedValue || null;
+    }
+
+    if (typeof showToast === 'function') {
+      showToast(`${config.label} updated${savedValue ? ` to ${savedValue}` : ''}.`, 'success');
+    }
+  } catch (error) {
+    console.error('Error updating record classification:', error);
+    select.value = previous;
+    if (typeof showToast === 'function') {
+      showToast(error.message || 'Unable to update record classification.', 'error');
+    }
+  } finally {
+    select.disabled = false;
+  }
 }
 
 function toggleApplicationRemarksSelect(button, event) {
