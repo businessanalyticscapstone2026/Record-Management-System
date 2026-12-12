@@ -408,6 +408,14 @@ function applyAnalyticsDateRange(showFeedback = false) {
     if (element) element.textContent = typeof value === 'number' ? value.toLocaleString() : value;
   });
 
+  const decidedApplications = counts.approved + counts.rejected;
+  const approvalRate = decidedApplications ? counts.approved / decidedApplications * 100 : 0;
+  const rejectionRate = decidedApplications ? counts.rejected / decidedApplications * 100 : 0;
+  const approvalRateEl = document.getElementById('application-flow-approval-rate');
+  const rejectionRateEl = document.getElementById('application-flow-rejection-rate');
+  if (approvalRateEl) approvalRateEl.textContent = `${approvalRate.toFixed(1)}%`;
+  if (rejectionRateEl) rejectionRateEl.textContent = `${rejectionRate.toFixed(1)}%`;
+
   const resubmissionTotal = filtered.reduce((sum, application) =>
     sum + Math.max(0, Number(application.resubmission_count) || 0), 0);
   const resubmissionEl = document.getElementById('analytics-resubmission-count');
@@ -1559,14 +1567,12 @@ function updateLiveAnalyticsCharts(
 
   // INITIAL DATA ARRAYS
 
-  const submitted =
-    Array(12).fill(0);
-
-  const approvedMonthly =
-    Array(12).fill(0);
-
-  const rejectedMonthly =
-    Array(12).fill(0);
+  const submitted = Array(12).fill(0);
+  const newSubmittedMonthly = Array(12).fill(0);
+  const replacementMonthly = Array(12).fill(0);
+  const approvedMonthly = Array(12).fill(0);
+  const rejectedMonthly = Array(12).fill(0);
+  const resubmittedMonthly = Array(12).fill(0);
 
   const issuanceMonthly =
     Array(12).fill(0);
@@ -1614,9 +1620,11 @@ function updateLiveAnalyticsCharts(
         currentYear
       ) {
 
-        submitted[
-          createdDate.getMonth()
-        ]++;
+        const submissionMonth = createdDate.getMonth();
+        submitted[submissionMonth]++;
+        const applicationType = String(application.application_type || 'New').trim().toLowerCase();
+        if (applicationType === 'replacement') replacementMonthly[submissionMonth]++;
+        else newSubmittedMonthly[submissionMonth]++;
 
       }
 
@@ -1643,6 +1651,12 @@ function updateLiveAnalyticsCharts(
         statusDateValue
           ? new Date(statusDateValue)
           : createdDate;
+
+      // Count applications with a recorded resubmission date in the current year.
+      const resubmittedDate = application.resubmitted_at ? new Date(application.resubmitted_at) : null;
+      if (resubmittedDate && !Number.isNaN(resubmittedDate.getTime()) && resubmittedDate.getFullYear() === currentYear) {
+        resubmittedMonthly[resubmittedDate.getMonth()]++;
+      }
 
 
       // APPROVED / REJECTED MONTHLY
@@ -1980,8 +1994,10 @@ function updateLiveAnalyticsCharts(
       }
 
 
-      data.submitted =
-        [...submitted];
+      data.submitted = [...submitted];
+      data.newSubmittedMonthly = [...newSubmittedMonthly];
+      data.replacementMonthly = [...replacementMonthly];
+      data.resubmittedMonthly = [...resubmittedMonthly];
 
       data.approvedMonthly =
         [...approvedMonthly];
@@ -2040,35 +2056,12 @@ function updateLiveAnalyticsCharts(
         CHARTS.trend
       ) {
 
-        if (
-          CHARTS.trend.data.datasets[0]
-        ) {
-
-          CHARTS.trend.data.datasets[0]
-            .data =
-            submitted;
-
-        }
-
-        if (
-          CHARTS.trend.data.datasets[1]
-        ) {
-
-          CHARTS.trend.data.datasets[1]
-            .data =
-            approvedMonthly;
-
-        }
-
-        if (
-          CHARTS.trend.data.datasets[2]
-        ) {
-
-          CHARTS.trend.data.datasets[2]
-            .data =
-            rejectedMonthly;
-
-        }
+        [newSubmittedMonthly, replacementMonthly, approvedMonthly, rejectedMonthly, resubmittedMonthly]
+          .forEach((series, index) => {
+            if (CHARTS.trend.data.datasets[index]) {
+              CHARTS.trend.data.datasets[index].data = series;
+            }
+          });
 
         CHARTS.trend.update();
 
