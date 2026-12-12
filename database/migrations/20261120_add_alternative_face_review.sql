@@ -18,3 +18,7 @@ ALTER TABLE public.face_verifications
 
 CREATE INDEX IF NOT EXISTS idx_face_verifications_additional_review
   ON public.face_verifications (requires_additional_review, staff_review_status);
+
+-- Store the written explanation for each manual face-verification review.
+ALTER TABLE public.face_verifications
+  ADD COLUMN IF NOT EXISTS staff_review_remarks TEXT;
