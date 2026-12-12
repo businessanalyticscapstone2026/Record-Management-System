@@ -1112,7 +1112,7 @@ const getApplications = async (req, res) => {
       applicationIdChunks.map(async (idChunk) => {
         const { data, error } = await supabase
           .from("face_verifications")
-          .select("application_id, verified, initial_verified, alternative_verified, similarity, alternative_similarity, verification_path, requires_additional_review, staff_review_status, staff_reviewed_by, staff_reviewed_at")
+          .select("application_id, verified, initial_verified, alternative_verified, similarity, alternative_similarity, verification_path, requires_additional_review, staff_review_status, staff_reviewed_by, staff_reviewed_at, staff_review_remarks")
           .in("application_id", idChunk);
         if (error) throw error;
         return data || [];
