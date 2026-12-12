@@ -3036,6 +3036,16 @@ const importApplicantRecords = async (req, res) => {
       const isDeceased = remarkParts.some(part => ["deceased", "dead"].includes(normalizeText(part))) ||
         normalizeText(source.membership_status || "") === "deceased";
       const membershipStatus = isDeceased ? "Deceased" : "Active";
+      const normalizedClassificationRemarks = normalizeText(normalizedImportedRemark || "");
+      const importedRegistrationStatus = /non registered|not registered/.test(normalizedClassificationRemarks)
+        ? "Not Registered"
+        : "Registered";
+      const importedLocationStatus = /transferred/.test(normalizedClassificationRemarks)
+        ? "Transferred"
+        : (/unlocated|not located/.test(normalizedClassificationRemarks) ? "Unlocated" : null);
+      const importedConditionStatus = /bedridden|bed ridden/.test(normalizedClassificationRemarks)
+        ? "Bedridden"
+        : (isDeceased ? "Deceased" : null);
       const applicationRecord = {
         ...(internalApplicationId ? { application_id: internalApplicationId } : {}),
         first_name: firstName, middle_name: middleName || null, surname,
@@ -3047,7 +3057,11 @@ const importApplicantRecords = async (req, res) => {
         legacy_reference: legacyReference, sss_id_number: source.sss_id_number || null,
         philhealth_id_number: source.philhealth_id_number || null, gsis_id_number: source.gsis_id_number || null,
         tin_id_number: source.tin_id_number || null, contact_number: source.contact_number || null,
-        remarks: normalizedImportedRemark, membership_status: membershipStatus, application_type: source.application_type || "New", created_at: createdAt
+        remarks: normalizedImportedRemark,
+        registration_status: importedRegistrationStatus,
+        location_status: importedLocationStatus,
+        condition_status: importedConditionStatus,
+        membership_status: membershipStatus, application_type: source.application_type || "New", created_at: createdAt
       };
 
       const insertedTables = [];
