@@ -3362,8 +3362,61 @@ const importApplicantDocuments = async (req, res) => {
 };
 
 // EXPORT
+
+const reviewFaceVerification = async (req, res) => {
+  try {
+    const applicationId = req.params.applicationId;
+    const { decision, remarks } = req.body || {};
+    const allowed = ["confirmed", "rejected", "needs_more_information"];
+    const note = String(remarks || "").trim();
+    if (!allowed.includes(decision)) return res.status(400).json({ success: false, message: "Invalid review decision." });
+    if (note.length < 8) return res.status(400).json({ success: false, message: "Review remarks of at least 8 characters are required." });
+
+    const { data: existing, error: lookupError } = await supabase
+      .from("face_verifications")
+      .select("application_id, staff_review_status")
+      .eq("application_id", applicationId)
+      .eq("requires_additional_review", true)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!existing) return res.status(404).json({ success: false, message: "No flagged face-verification record was found." });
+    if (existing.staff_review_status !== "pending") return res.status(409).json({ success: false, message: "This face review has already been processed." });
+
+    const reviewer = req.user?.email || req.user?.user_id || req.user?.id || "Authorized OSCA personnel";
+    const { data, error } = await supabase.from("face_verifications").update({
+      staff_review_status: decision === "needs_more_information" ? "pending" : decision,
+      staff_reviewed_by: String(reviewer),
+      staff_reviewed_at: new Date().toISOString(),
+      staff_review_remarks: note
+    }).eq("application_id", applicationId)
+      .eq("requires_additional_review", true)
+      .eq("staff_review_status", "pending")
+      .select("application_id, staff_review_status, staff_reviewed_by, staff_reviewed_at, staff_review_remarks")
+      .single();
+    if (error) throw error;
+
+    await createAuditLogFromRequest(req, {
+      action: "FACE_VERIFICATION_MANUALLY_REVIEWED",
+      entityType: "APPLICATION",
+      entityId: applicationId,
+      details: "Face review outcome: " + decision + ". Remarks: " + note
+    });
+    return res.status(200).json({
+      success: true,
+      message: decision === "needs_more_information"
+        ? "The application remains pending further information."
+        : "Manual face review saved. The application's status was not changed.",
+      review: data
+    });
+  } catch (error) {
+    console.error("Face verification review failed:", error);
+    return res.status(500).json({ success: false, message: "Unable to save face-verification review." });
+  }
+};
+
 module.exports = {
   getApplications,
+  reviewFaceVerification,
   importApplicantRecords,
   importApplicantDocuments,
   getApplicationById,
