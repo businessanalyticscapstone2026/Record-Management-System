@@ -144,9 +144,11 @@ function initTrend() {
     type: 'line',
     data: {
       labels: MONTHS, datasets: [
-        { label: 'Submitted', data: data.submitted, borderColor: C.primary, backgroundColor: C.primaryFade, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: C.primary, pointHoverRadius: 7, fill: true, tension: 0.42 },
-        { label: 'Approved', data: data.approvedMonthly, borderColor: C.green, backgroundColor: C.greenFade, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: C.green, pointHoverRadius: 7, fill: true, tension: 0.42 },
-        { label: 'Rejected', data: data.rejectedMonthly, borderColor: C.red, backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: C.red, pointHoverRadius: 5, fill: false, tension: 0.42, borderDash: [5, 4] }
+        { label: 'New Applications', data: data.newSubmittedMonthly || data.submitted, borderColor: C.primary, backgroundColor: 'transparent', borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: C.primary, pointHoverRadius: 7, fill: false, tension: 0.42 },
+        { label: 'Replacement Requests', data: data.replacementMonthly || Array(12).fill(0), borderColor: '#8B5CF6', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#8B5CF6', pointHoverRadius: 5, fill: false, tension: 0.42 },
+        { label: 'Approved', data: data.approvedMonthly, borderColor: C.green, backgroundColor: C.greenFade, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: C.green, pointHoverRadius: 7, fill: false, tension: 0.42 },
+        { label: 'Rejected', data: data.rejectedMonthly, borderColor: C.red, backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: C.red, pointHoverRadius: 5, fill: false, tension: 0.42, borderDash: [5, 4] },
+        { label: 'Resubmitted', data: data.resubmittedMonthly || Array(12).fill(0), borderColor: '#D97706', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#D97706', pointHoverRadius: 5, fill: false, tension: 0.42, borderDash: [3, 3] }
       ]
     },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { ...TIP, callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y.toLocaleString()}` } } }, scales: SCALE }
@@ -602,9 +604,13 @@ function switchTrendView(btn, view) {
   btn.closest('.tab-group').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   const ch = CHARTS['trend']; if (!ch) return;
-  if (view === 'all') { ch.data.datasets.forEach(d => d.hidden = false); }
-  else if (view === 'approved') { ch.data.datasets[0].hidden = true; ch.data.datasets[1].hidden = false; ch.data.datasets[2].hidden = true; }
-  else { ch.data.datasets[0].hidden = false; ch.data.datasets[1].hidden = true; ch.data.datasets[2].hidden = true; }
+  if (view === 'all') {
+    ch.data.datasets.forEach(dataset => dataset.hidden = false);
+  } else if (view === 'approved') {
+    ch.data.datasets.forEach((dataset, index) => dataset.hidden = index !== 2);
+  } else {
+    ch.data.datasets.forEach((dataset, index) => dataset.hidden = ![0, 1, 3, 4].includes(index));
+  }
   ch.update();
 }
 function switchBarangayView(btn, view) {
