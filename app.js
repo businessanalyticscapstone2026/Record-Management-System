@@ -3977,7 +3977,7 @@ function syncRecentSubmissionsStatus(appId, newStatus) {
 }
 window.syncRecentSubmissionsStatus = syncRecentSubmissionsStatus;
 
-function updateStatus(newStatus) {
+function updateStatus(newStatus, additionalPayload = {}) {
   if (!CURRENT_APP_ID) return;
   const currentStatus = APP_DB[CURRENT_APP_ID]?.status || 'Pending';
   if (!isValidStatusTransition(currentStatus, newStatus)) {
@@ -4012,7 +4012,7 @@ function updateStatus(newStatus) {
 
   // Sync with backend database when available
   if (typeof updateTableStatus === 'function') {
-    updateTableStatus(CURRENT_APP_ID, newStatus, currentStatus).catch(err => {
+    updateTableStatus(CURRENT_APP_ID, newStatus, currentStatus, null, additionalPayload).catch(err => {
       console.warn('Could not sync status to backend:', err);
     });
   }
@@ -4025,7 +4025,8 @@ async function updateTableStatus(
   appId,
   newStatus,
   previousStatus = 'Pending',
-  pickupRecipient = null
+  pickupRecipient = null,
+  additionalPayload = {}
 ) {
   const app =
     APP_DB[appId] ||
@@ -4116,7 +4117,8 @@ async function updateTableStatus(
 
           body: JSON.stringify({
             status: newStatus,
-            ...(newStatus === 'Completed' && pickupRecipient ? pickupRecipient : {})
+            ...(newStatus === 'Completed' && pickupRecipient ? pickupRecipient : {}),
+            ...(additionalPayload && typeof additionalPayload === 'object' ? additionalPayload : {})
           })
         }
       );
@@ -7126,7 +7128,16 @@ async function generateIssuanceForm() {
 
 function rejectCurrent() {
   if (!CURRENT_APP_ID) return;
-  updateStatus('Rejected');
+  const rejectionReason = window.prompt(
+    'Enter the reason for rejecting this application:'
+  );
+  if (rejectionReason === null) return;
+  const normalizedReason = rejectionReason.trim();
+  if (!normalizedReason) {
+    showToast('A rejection reason is required.', 'error');
+    return;
+  }
+  updateStatus('Rejected', { rejection_reason: normalizedReason });
   addNotifyLog(CURRENT_APP_ID, 'Status Updated: Rejected', 'SMS', 'Sent');
 }
 
