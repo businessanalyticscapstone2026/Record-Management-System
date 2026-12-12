@@ -6,6 +6,7 @@ const { validateResidency } = require("../controllers/residencyValidationControl
 
 const {
   getApplications,
+  reviewFaceVerification,
   importApplicantRecords,
   importApplicantDocuments,
   getApplicationById,
@@ -22,6 +23,7 @@ const {
 } = require("../controllers/applicationController");
 
 router.get("/", authenticateToken, requireRoles("admin", "staff"), getApplications);
+router.put("/:applicationId/face-verification-review", authenticateToken, requireRoles("admin", "staff"), reviewFaceVerification);
 router.post("/import", authenticateToken, requireRoles("admin", "staff"), importApplicantRecords);
 router.post(
   "/import/documents",
