@@ -14,6 +14,7 @@ const {
   reviewApplicationResidency,
   updateApplicationStatus,
   updateApplicationRemarks,
+  updateApplicationClassification,
   updateMembershipStatus,
   updateDocumentAuthentication,
   approveAllDocumentAuthentications,
@@ -38,6 +39,7 @@ router.post("/:applicationId/issuance-document", authenticateToken, requireRoles
 
 router.put("/:applicationId/status", authenticateToken, requireRoles("admin", "staff", "idmaker"), updateApplicationStatus);
 router.put("/:applicationId/remarks", authenticateToken, requireRoles("admin", "staff"), updateApplicationRemarks);
+router.put("/:applicationId/classification", authenticateToken, requireRoles("admin", "staff"), updateApplicationClassification);
 
 router.put("/:applicationId/membership-status", authenticateToken, requireRoles("admin", "staff"), updateMembershipStatus);
 
