@@ -4752,3 +4752,37 @@ body > .remarks-select__menu {
 .btn__spinner { width: 14px; height: 14px; border-width: 2px; vertical-align: middle; }
 .btn.is-sending { opacity: .85; cursor: wait; }
 @keyframes id-maker-send-spin { to { transform: rotate(360deg); } }
+
+
+/* Independent OSCA record classifications: each characteristic can overlap. */
+#applications-tbody .record-classification-controls {
+  display: grid;
+  grid-template-columns: minmax(116px, 1fr);
+  gap: 4px;
+  min-width: 150px;
+}
+#applications-tbody .record-classification-field {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted, #64748b);
+  font-size: 10px;
+  line-height: 1.2;
+}
+#applications-tbody .record-classification-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 25px;
+  padding: 2px 5px;
+  border: 1px solid var(--border-color, #dbe3ef);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  color: var(--text, #243044);
+  font: inherit;
+  font-size: 10px;
+}
+#applications-tbody .record-classification-field select:disabled {
+  opacity: .6;
+  cursor: wait;
+}
