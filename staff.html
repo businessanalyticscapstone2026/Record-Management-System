@@ -1424,10 +1424,16 @@
               </div>
             </div>
             <div class="legend-row">
-              <div class="legend-item"><span class="legend-dash" style="background:var(--primary)"></span>Submitted
-              </div>
+              <div class="legend-item"><span class="legend-dash" style="background:var(--primary)"></span>New Applications</div>
+              <div class="legend-item"><span class="legend-dash" style="background:#8B5CF6"></span>Replacement Requests</div>
               <div class="legend-item"><span class="legend-dash" style="background:var(--success)"></span>Approved</div>
               <div class="legend-item"><span class="legend-dash" style="background:var(--danger)"></span>Rejected</div>
+              <div class="legend-item"><span class="legend-dash" style="background:#D97706"></span>Resubmitted</div>
+            </div>
+            <div class="application-flow-rates" style="display:flex;gap:18px;flex-wrap:wrap;padding:0 22px 12px;font-size:12px;color:var(--text-muted)">
+              <span>Approval rate: <strong id="application-flow-approval-rate">0.0%</strong></span>
+              <span>Rejection rate: <strong id="application-flow-rejection-rate">0.0%</strong></span>
+              <span style="font-size:11px">Rates are based on decided applications (approved/completed and rejected).</span>
             </div>
             <div class="an-card__body--nop" style="padding:0 22px 22px">
               <div class="chart-wrap" style="height:260px"><canvas id="chart-trend"></canvas></div>
