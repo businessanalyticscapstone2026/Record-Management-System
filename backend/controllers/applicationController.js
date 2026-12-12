@@ -2260,6 +2260,7 @@ const updateApplicationStatus = async (req, res) => {
       status,
       pickup_recipient_type,
       pickup_recipient_name,
+      rejection_reason,
     } = req.body || {};
 
     const allowedStatuses = [
@@ -2298,7 +2299,7 @@ const updateApplicationStatus = async (req, res) => {
       error: applicationError,
     } = await supabase
       .from("applications")
-      .select("application_id, contact_number, validation_status, remarks")
+      .select("application_id, contact_number, validation_status, remarks, rejection_reason, resubmission_count")
       .eq("application_id", applicationId)
       .maybeSingle();
 
@@ -2329,6 +2330,14 @@ const updateApplicationStatus = async (req, res) => {
           message: "Enter the name of the authorized personnel.",
         });
       }
+    }
+
+    const normalizedRejectionReason = String(rejection_reason || "").trim();
+    if (status === "Rejected" && !normalizedRejectionReason) {
+      return res.status(400).json({
+        success: false,
+        message: "A rejection reason is required before rejecting an application.",
+      });
     }
 
     const now = new Date().toISOString();
@@ -2557,6 +2566,24 @@ const updateApplicationStatus = async (req, res) => {
       throw statusWriteError;
     }
 
+    // Preserve the latest rejection reason and count a resubmission only
+    // when a previously rejected application returns to Under Review.
+    const isResubmission = currentStatus === "Rejected" && status === "Under Review";
+    const applicationUpdate = {};
+    if (status === "Rejected") applicationUpdate.rejection_reason = normalizedRejectionReason;
+    if (isResubmission) {
+      applicationUpdate.resubmission_count = Number(application.resubmission_count || 0) + 1;
+      applicationUpdate.resubmitted_at = now;
+      applicationUpdate.rejection_reason = null;
+    }
+    if (Object.keys(applicationUpdate).length) {
+      const { error: applicationUpdateError } = await supabase
+        .from("applications")
+        .update(applicationUpdate)
+        .eq("application_id", applicationId);
+      if (applicationUpdateError) throw applicationUpdateError;
+    }
+
     // Pickup recipient details are saved with the Completed status in
     // application_status_history, never in id_maker_queue.
     const pickupRecipientSync = status === "Completed"
@@ -2662,7 +2689,11 @@ const updateApplicationStatus = async (req, res) => {
       entityId: applicationId,
       details: status === "Completed"
         ? `Application status changed to "Completed". ID picked up by ${pickupRecipientType === "authorized_personnel" ? pickupRecipientName + " (authorized personnel)" : pickupRecipientType === "barangay_president" ? "the senior barangay president" : "the applicant"}.`
-        : `Application status changed to "${status}".`,
+        : status === "Rejected"
+          ? `Application rejected. Reason: ${normalizedRejectionReason}`
+          : isResubmission
+            ? "Application resubmitted after rejection and returned to Under Review."
+            : `Application status changed to "${status}".`,
     });
 
     return res.status(200).json({
