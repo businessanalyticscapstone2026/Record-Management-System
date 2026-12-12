@@ -415,7 +415,6 @@ function applyAnalyticsDateRange(showFeedback = false) {
 
   const rejectionReasons = new Map();
   filtered.forEach(application => {
-    if (normalizeApplicationStatus(application.status) !== 'rejected') return;
     const reason = String(application.rejection_reason || '').trim();
     if (reason) rejectionReasons.set(reason, (rejectionReasons.get(reason) || 0) + 1);
   });
