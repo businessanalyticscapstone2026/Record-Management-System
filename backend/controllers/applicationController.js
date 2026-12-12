@@ -2345,6 +2345,29 @@ const updateApplicationStatus = async (req, res) => {
 
     if (previousStatusError) throw previousStatusError;
     const currentStatus = previousStatusRecord?.status || "Pending";
+
+    // A flagged face-verification result must be manually resolved before
+    // the application can advance into processing or ID release. This does
+    // not automatically reject the application; OSCA retains that decision.
+    const { data: faceReviewRecord, error: faceReviewLookupError } = await supabase
+      .from("face_verifications")
+      .select("requires_additional_review, staff_review_status")
+      .eq("application_id", applicationId)
+      .maybeSingle();
+
+    if (faceReviewLookupError) throw faceReviewLookupError;
+
+    const faceReviewPending = faceReviewRecord?.requires_additional_review === true
+      && faceReviewRecord?.staff_review_status !== "confirmed";
+
+    if (faceReviewPending && ["In Process", "Ready for Release", "Completed"].includes(status)) {
+      return res.status(409).json({
+        success: false,
+        message: "This application has a pending or unresolved face-verification review. An authorized OSCA staff member must confirm the applicant's identity before the application can proceed.",
+        face_review_required: true,
+        face_review_status: faceReviewRecord.staff_review_status || "pending"
+      });
+    }
     if (status === "Completed" && !["Ready for Release", "Completed"].includes(currentStatus)) {
       return res.status(409).json({
         success: false,
@@ -3374,7 +3397,7 @@ const reviewFaceVerification = async (req, res) => {
 
     const { data: existing, error: lookupError } = await supabase
       .from("face_verifications")
-      .select("application_id, staff_review_status")
+      .select("application_id, requires_additional_review, staff_review_status")
       .eq("application_id", applicationId)
       .eq("requires_additional_review", true)
       .maybeSingle();
