@@ -2723,6 +2723,67 @@ const updateApplicationRemarks = async (req, res) => {
   }
 };
 
+const updateApplicationClassification = async (req, res) => {
+  try {
+    const applicationId = String(req.params.applicationId || "").trim();
+    const field = String(req.body?.field || "").trim();
+    const rawValue = req.body?.value;
+    const value = rawValue == null ? null : String(rawValue).trim() || null;
+    const allowedFields = {
+      registration_status: ["Registered", "Not Registered"],
+      location_status: ["Transferred", "Unlocated"],
+      condition_status: ["Bedridden", "Deceased"],
+    };
+
+    if (!applicationId) {
+      return res.status(400).json({ success: false, message: "Application ID is required." });
+    }
+    if (!Object.prototype.hasOwnProperty.call(allowedFields, field)) {
+      return res.status(400).json({ success: false, message: "Select a valid classification field." });
+    }
+    if (value !== null && !allowedFields[field].includes(value)) {
+      return res.status(400).json({ success: false, message: "Select a valid classification value." });
+    }
+
+    const { data: updatedApplication, error } = await supabase
+      .from("applications")
+      .update({ [field]: value })
+      .eq("application_id", applicationId)
+      .select("application_id, registration_status, location_status, condition_status")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!updatedApplication) {
+      return res.status(404).json({ success: false, message: "Application not found." });
+    }
+
+    await createAuditLogFromRequest(req, {
+      action: "APPLICATION_CLASSIFICATION_UPDATED",
+      entityType: "APPLICATION",
+      entityId: applicationId,
+      details: `${field.replace(/_/g, " ")} changed to "${updatedApplication[field] || "Not set"}".`,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Record classification updated successfully.",
+      applicationId: updatedApplication.application_id,
+      classification: {
+        registration_status: updatedApplication.registration_status,
+        location_status: updatedApplication.location_status,
+        condition_status: updatedApplication.condition_status,
+      },
+    });
+  } catch (error) {
+    console.error("Error updating record classification:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update record classification.",
+      error: error.message,
+    });
+  }
+};
+
 const updateMembershipStatus = async (req, res) => {
   try {
     const applicationId = req.params.applicationId;
@@ -3297,6 +3358,7 @@ module.exports = {
   reviewApplicationResidency,
   updateApplicationStatus,
   updateApplicationRemarks,
+  updateApplicationClassification,
   updateMembershipStatus,
   updateDocumentAuthentication,
   approveAllDocumentAuthentications,
