@@ -4319,6 +4319,41 @@ document.addEventListener('click', (e) => {
   }
 });
 
+
+async function reviewApplicantFace(applicationId) {
+  const app = LIVE_APPLICATIONS.find(item => String(item.application_id || item.id) === String(applicationId));
+  if (!app?.faceVerification?.requires_additional_review || app.faceVerification.staff_review_status !== "pending") {
+    alert("No pending face-verification review is available.");
+    return;
+  }
+  const choice = prompt("First open View Applicant and inspect the submitted ID and latest photo.\n\nEnter CONFIRMED, NOT_CONFIRMED, or NEEDS_INFO:");
+  if (!choice) return;
+  const map = { CONFIRMED: "confirmed", NOT_CONFIRMED: "rejected", NEEDS_INFO: "needs_more_information" };
+  const decision = map[choice.trim().toUpperCase()];
+  if (!decision) return alert("Invalid choice.");
+  const remarks = prompt("Enter the evidence examined and reason for this decision (required):");
+  if (!remarks || remarks.trim().length < 8) return alert("Review remarks are required (at least 8 characters).");
+  const warning = decision === "rejected"
+    ? "This records that identity was not confirmed. It will NOT automatically reject the application. Continue?"
+    : "Save this manual face-review outcome? This will NOT change the application's final status.";
+  if (!confirm(warning)) return;
+  try {
+    const response = await fetch(`${STAFF_API_BASE}/api/applications/${encodeURIComponent(applicationId)}/face-verification-review`, {
+      method: "PUT",
+      headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, remarks: remarks.trim() })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) throw new Error(result.message || "Unable to save face review.");
+    alert(result.message);
+    await loadApplicationsFromDatabase();
+  } catch (error) {
+    console.error("Face review failed:", error);
+    alert(error.message || "Unable to save face review.");
+  }
+}
+window.reviewApplicantFace = reviewApplicantFace;
+
 function renderLiveApplications(applications) {
   const tbody = document.getElementById('applications-tbody');
   if (!tbody) return;
@@ -4341,8 +4376,10 @@ function renderLiveApplications(applications) {
     const docs = typeof buildDocsStatusPill === 'function' ? buildDocsStatusPill(application) : '—';
     const faceReview = application.faceVerification?.requires_additional_review === true
       && application.faceVerification?.staff_review_status === 'pending'
-      ? '<span class="status-pill status-pill--pending" title="The ID photo did not match, but the latest submitted photo did. Staff must manually review this application.">Face review required</span>'
-      : '';
+      ? `<span class="status-pill status-pill--pending" title="Automated face verification requires manual OSCA review.">Face review required</span><button type="button" class="btn btn--ghost btn--sm" style="margin-top:4px" onclick="event.stopPropagation();reviewApplicantFace('${escapeApplicationHtml(id)}')">Review face result</button>`
+      : application.faceVerification?.requires_additional_review === true
+        ? `<span class="status-pill status-pill--neutral">Face review: ${escapeApplicationHtml(application.faceVerification.staff_review_status || 'pending')}</span>`
+        : '';
     const statusHtml = typeof buildStatusSelect === 'function' ? buildStatusSelect(id, status) : `<span class="status-select__label">${escapeApplicationHtml(status)}</span>`;
     const classificationHtml = buildApplicationClassificationControls(id, application);
 
