@@ -2574,7 +2574,6 @@ const updateApplicationStatus = async (req, res) => {
     if (isResubmission) {
       applicationUpdate.resubmission_count = Number(application.resubmission_count || 0) + 1;
       applicationUpdate.resubmitted_at = now;
-      applicationUpdate.rejection_reason = null;
     }
     if (Object.keys(applicationUpdate).length) {
       const { error: applicationUpdateError } = await supabase
