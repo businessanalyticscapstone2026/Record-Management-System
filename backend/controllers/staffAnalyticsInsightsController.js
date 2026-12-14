@@ -22,30 +22,67 @@ function plainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
+// Only these dashboard aggregate fields may be transmitted to an AI provider.
+// Barangay, month, and age-group labels are retained only as category labels;
+// applicant-level records and all unlisted fields are excluded.
+const METRIC_SCHEMA = {
+  applicationFlow: { numbers: ["submitted", "approved", "rejected"], arrays: { months: ["label", "count"] } },
+  queueMix: { numbers: ["pending", "review", "approved", "rejected", "total"] },
+  replacementRequests: { numbers: ["total", "pending", "inProcess", "completed", "rejected"] },
+  readyForHandoff: { numbers: ["ready", "total"] },
+  barangayWorkload: { numbers: ["total", "barangayCount"], arrays: { topBarangays: ["label", "count"] } },
+  seniorRegistrationsByBarangay: { numbers: ["total", "barangayCount"], arrays: { topBarangays: ["label", "count"] } },
+  demographics: { numbers: ["female", "male", "unknown", "knownTotal"] },
+  ageDistribution: { numbers: ["total"], arrays: { groups: ["label", "count"] } },
+  issuanceOverTime: { numbers: ["issued"], arrays: { months: ["label", "count"] } },
+  turnaroundTime: { numbers: ["averageDays", "sampleSize"], nullableNumbers: ["averageDays"] }
+};
+
+function sanitizeCategoryLabel(value) {
+  if (typeof value !== "string") return null;
+  const label = value.replace(/[\\u0000-\\u001F\\u007F]/g, "").trim();
+  if (!label || label.length > 50 || /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(label) || /\\+?\\d[\\d\\s().-]{7,}\\d/.test(label)) return null;
+  return label;
+}
+
 function sanitizeMetrics(input) {
   if (!plainObject(input)) throw new Error("Aggregate analytics metrics are required.");
   const out = {};
+
   for (const key of KEYS) {
+    const schema = METRIC_SCHEMA[key];
     const item = input[key];
-    if (!plainObject(item)) continue;
-    out[key] = {};
-    for (const [field, value] of Object.entries(item)) {
-      if (/name|applicant|application_?id|address|phone|email|birth|dob|signature|photo|document|control_?no/i.test(field)) continue;
-      if (typeof value === "number" && Number.isFinite(value)) out[key][field] = value;
-      else if (typeof value === "string" && value.length <= 80) out[key][field] = value;
-      else if (Array.isArray(value)) {
-        out[key][field] = value.slice(0, 12).map((entry) => {
-          if (!plainObject(entry)) return (typeof entry === "string" && entry.length <= 50) || (typeof entry === "number" && Number.isFinite(entry)) ? entry : null;
-          const clean = {};
-          for (const [k, v] of Object.entries(entry)) {
-            if (/name|applicant|application_?id|address|phone|email|birth|dob|signature|photo|document|control_?no/i.test(k)) continue;
-            if ((typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && v.length <= 50)) clean[k] = v;
-          }
-          return clean;
-        });
+    if (!schema || !plainObject(item)) continue;
+
+    const clean = {};
+    for (const field of schema.numbers || []) {
+      const value = item[field];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+        clean[field] = value;
+      } else if (value === null && (schema.nullableNumbers || []).includes(field)) {
+        clean[field] = null;
       }
     }
+
+    for (const [field, entryFields] of Object.entries(schema.arrays || {})) {
+      if (!Array.isArray(item[field])) continue;
+      const limit = field === "topBarangays" ? 6 : 12;
+      const entries = item[field].slice(0, limit).map((entry) => {
+        if (!plainObject(entry)) return null;
+        const row = {};
+        const label = sanitizeCategoryLabel(entry.label);
+        const count = entry.count;
+        if (label === null || typeof count !== "number" || !Number.isFinite(count) || count < 0) return null;
+        if (entryFields.includes("label")) row.label = label;
+        if (entryFields.includes("count")) row.count = count;
+        return row;
+      }).filter(Boolean);
+      clean[field] = entries;
+    }
+
+    out[key] = clean;
   }
+
   return out;
 }
 
