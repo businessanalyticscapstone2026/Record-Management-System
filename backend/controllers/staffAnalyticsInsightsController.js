@@ -40,8 +40,8 @@ const METRIC_SCHEMA = {
 
 function sanitizeCategoryLabel(value) {
   if (typeof value !== "string") return null;
-  const label = value.replace(/[\\u0000-\\u001F\\u007F]/g, "").trim();
-  if (!label || label.length > 50 || /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(label) || /\\+?\\d[\\d\\s().-]{7,}\\d/.test(label)) return null;
+  const label = value.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+  if (!label || label.length > 50 || /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(label) || /\+?\d[\d\s().-]{7,}\d/.test(label)) return null;
   return label;
 }
 
