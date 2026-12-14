@@ -5299,7 +5299,7 @@ function ensureStaffAnalyticsInsightAreas() {
     box.className = "staff-ai-insight";
     box.dataset.aiInsight = key;
     box.style.cssText = "margin:0 18px 18px;padding:12px 14px;font-size:13px;line-height:1.55";
-    box.innerHTML = '<div style="display:flex;gap:7px;align-items:center;font-weight:700;margin-bottom:5px"><span aria-hidden="true">✦</span> AI-Driven Insight <span data-ai-source style="margin-left:auto;font-size:10px;opacity:.7">DATA SUMMARY</span></div><div data-ai-text>Preparing insight from current analytics…</div>';
+    box.innerHTML = '<div style="display:flex;gap:7px;align-items:center;font-weight:700;margin-bottom:5px"><span aria-hidden="true">✦</span> Analytics Insight <span data-ai-source style="margin-left:auto;font-size:10px;opacity:.7">PREDEFINED SUMMARY</span></div><div data-ai-text>Preparing insight from current analytics…</div>';
     card.appendChild(box);
   }
   const chartTargets = [
@@ -5312,7 +5312,7 @@ function ensureStaffAnalyticsInsightAreas() {
     box.className = "staff-ai-insight";
     box.dataset.aiInsight = key;
     box.style.cssText = "margin:12px 0 0;padding:12px 14px;font-size:13px;line-height:1.55";
-    box.innerHTML = '<div style="display:flex;gap:7px;align-items:center;font-weight:700;margin-bottom:5px"><span aria-hidden="true">✦</span> AI-Driven Insight <span data-ai-source style="margin-left:auto;font-size:10px;opacity:.7">DATA SUMMARY</span></div><div data-ai-text>Preparing insight from current analytics…</div>';
+    box.innerHTML = '<div style="display:flex;gap:7px;align-items:center;font-weight:700;margin-bottom:5px"><span aria-hidden="true">✦</span> Analytics Insight <span data-ai-source style="margin-left:auto;font-size:10px;opacity:.7">PREDEFINED SUMMARY</span></div><div data-ai-text>Preparing insight from current analytics…</div>';
     card.appendChild(box);
   }
 }
@@ -5331,8 +5331,8 @@ function displayStaffAnalyticsInsights(insights) {
       : null;
     area.querySelector("[data-ai-text]").textContent = turnaroundSummary || String(value?.text || "Insight is currently unavailable.");
     area.querySelector("[data-ai-source]").textContent = turnaroundSummary
-      ? "DATA SUMMARY"
-      : (["groq","cerebras","openrouter"].includes(value?.source) ? `${String(value.source).toUpperCase()} AI` : "DATA SUMMARY");
+      ? "PREDEFINED SUMMARY"
+      : (["groq","openrouter","cloudflare"].includes(value?.source) ? `${String(value.source).toUpperCase()} AI-GENERATED` : "PREDEFINED SUMMARY");
   }
 }
 function scheduleStaffAnalyticsInsights(applications, source) {
