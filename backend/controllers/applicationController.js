@@ -95,6 +95,13 @@ const createSignedFileUrl = async (filePath) => {
   return data?.signedUrl || null;
 };
 
+const isValidIssuanceDateOnly = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+};
+
 // ============================================================
 // DOWNLOAD DIGITAL ISSUANCE FORM AS REAL DOCX
 // ============================================================
@@ -165,6 +172,13 @@ const downloadIssuanceDocument = async (req, res) => {
       });
     }
 
+    if (!isValidIssuanceDateOnly(dateIssued)) {
+      return res.status(400).json({ success: false, message: "A valid saved issuance date is required to generate this form." });
+    }
+    if (typeof controlNo !== "string" || !controlNo.trim()) {
+      return res.status(400).json({ success: false, message: "A manually entered OSCA control number is required to generate this form." });
+    }
+
     // --------------------------------------------------------
     // FINAL FORM VALUES
     // --------------------------------------------------------
@@ -195,13 +209,11 @@ const downloadIssuanceDocument = async (req, res) => {
       application.sex ||
       "________________";
 
-    const finalDateIssued =
-      dateIssued ||
-      new Date().toISOString().split("T")[0];
+    const [issuedYear, issuedMonth, issuedDay] = dateIssued.split("-").map(Number);
+    const finalDateIssued = new Date(Date.UTC(issuedYear, issuedMonth - 1, issuedDay))
+      .toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
-    const finalControlNo =
-      controlNo ||
-      "________________";
+    const finalControlNo = controlNo;
 
     // DOWNLOAD ORIGINAL IMAGES FROM SUPABASE STORAGE
 
@@ -2339,16 +2351,12 @@ const updateApplicationStatus = async (req, res) => {
         idMakerSync.found = true;
         idMakerSync.queue = existingQueueEntry;
       } else {
-        const digits = String(applicationId).replace(/\\D/g, "");
-        const year = String(new Date().getFullYear()).slice(-2);
-        const controlNo = "CTRL-" + year + "-" + (digits ? digits.slice(-4).padStart(4, "0") : "0001");
-        const today = new Date().toISOString().slice(0, 10);
         const { data: queueEntry, error: queueInsertError } = await supabase
           .from("id_maker_queue")
           .upsert({
             application_id: applicationId,
-            control_no: controlNo,
-            date_issued: today,
+            control_no: null,
+            date_issued: null,
             print_status: "Queued",
             updated_at: now,
           }, { onConflict: "application_id" })

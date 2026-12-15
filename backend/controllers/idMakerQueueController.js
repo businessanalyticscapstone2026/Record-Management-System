@@ -1,32 +1,42 @@
 const supabase = require("../config/supabase");
 const { createAuditLogFromRequest } = require("./auditLogController");
 
-// Current ID Maker workflow. Legacy database values are normalized on read
-// so existing queue records remain compatible without destructive migration.
 const ALLOWED_STATUSES = [
   "Queued",
   "In Production",
   "Completed",
 ];
 
-const normalizeControlNo = (value, applicationId) => {
-  const controlNo = String(value || "").trim();
-  if (!controlNo) return "";
-
-  if (/^CTRL-\d{2}-\d{4}$/i.test(controlNo)) return controlNo.toUpperCase();
-  if (/^CTL-\d{2}-\d{4}$/i.test(controlNo)) {
-    return controlNo.replace(/^CTL-/i, "CTRL-").toUpperCase();
-  }
-
-  if (/OSCA/i.test(controlNo)) {
-    const digits = String(applicationId || controlNo).replace(/\D/g, "");
-    if (digits.length >= 6) {
-      return `CTRL-${digits.slice(0, 2)}-${digits.slice(-4)}`;
-    }
-  }
-
-  return controlNo;
+const isValidDateOnly = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
 };
+
+const controlNumberConflict = (error) => error?.code === "23505" &&
+  [error?.message, error?.details, error?.hint, error?.constraint]
+    .some(value => /control_no/i.test(String(value || "")));
+
+const findControlNumberOwner = async (controlNo, applicationId) => {
+  if (!controlNo.trim()) return null;
+  const searchPattern = controlNo.replace(/[\\%_]/g, "\\$&");
+  const { data, error } = await supabase
+    .from("id_maker_queue")
+    .select("application_id")
+    .ilike("control_no", searchPattern)
+    .neq("application_id", applicationId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.application_id || null;
+};
+
+const duplicateControlNumberResponse = (res) => res.status(409).json({
+  success: false,
+  code: "DUPLICATE_CONTROL_NUMBER",
+  message: "This control number is already assigned to another applicant. Enter a different control number.",
+});
 
 const normalizePrintStatus = (value) => {
   const status = String(value || "Queued")
@@ -134,6 +144,17 @@ const addToIdMakerQueue = async (req, res) => {
       });
     }
 
+    const controlNo = typeof control_no === "string" ? control_no : "";
+    if (!controlNo.trim()) {
+      return res.status(400).json({ success: false, message: "Enter the OSCA control number before sending this form." });
+    }
+    if (!isValidDateOnly(date_issued)) {
+      return res.status(400).json({ success: false, message: "Enter a valid issuance date in YYYY-MM-DD format." });
+    }
+    if (await findControlNumberOwner(controlNo, application_id)) {
+      return duplicateControlNumberResponse(res);
+    }
+
     let { data: existingQueueItem, error: existingQueueError } = await supabase
       .from("id_maker_queue")
       .select("completed_at")
@@ -160,8 +181,8 @@ const addToIdMakerQueue = async (req, res) => {
 
     const queuePayload = {
       application_id: application_id,
-      control_no: normalizeControlNo(control_no, application_id) || null,
-      date_issued: date_issued || null,
+      control_no: controlNo,
+      date_issued,
       print_status: queueStatus,
       // This is the queue position timestamp; status updates must not decide
       // which applicant appears first in the ID Maker table.
@@ -180,7 +201,10 @@ const addToIdMakerQueue = async (req, res) => {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if (controlNumberConflict(error)) return duplicateControlNumberResponse(res);
+      throw error;
+    }
 
     await createAuditLogFromRequest(req, {
       action: "ISSUANCE_FORM_SENT_TO_ID_MAKER",
@@ -470,7 +494,7 @@ const getIdMakerQueue = async (req, res) => {
           gender: application?.sex || application?.gender || "",
           age: application?.age || "",
 
-          controlNo: normalizeControlNo(queueItem?.control_no, applicationId),
+          controlNo: queueItem?.control_no ?? "",
           dateIssued: queueItem?.date_issued || "",
 
           photo,
@@ -698,14 +722,27 @@ const updateIdMakerQueue = async (req, res) => {
 
     if (lookupError) throw lookupError;
 
+    const controlNo = control_no === undefined
+      ? (existingQueueItem?.control_no ?? null)
+      : (typeof control_no === "string" ? control_no : "");
+    const dateIssued = date_issued === undefined
+      ? (existingQueueItem?.date_issued ?? null)
+      : date_issued;
+    if (control_no !== undefined && !String(controlNo || "").trim()) {
+      return res.status(400).json({ success: false, message: "Enter the OSCA control number before saving this issuance record." });
+    }
+    if (date_issued !== undefined && !isValidDateOnly(dateIssued)) {
+      return res.status(400).json({ success: false, message: "Enter a valid issuance date in YYYY-MM-DD format." });
+    }
+    if (controlNo && await findControlNumberOwner(controlNo, applicationId)) {
+      return duplicateControlNumberResponse(res);
+    }
+
     const queuePayload = {
       application_id: applicationId,
       print_status: print_status ?? existingQueueItem?.print_status ?? "Queued",
-      control_no: normalizeControlNo(
-        control_no ?? existingQueueItem?.control_no,
-        applicationId
-      ) || null,
-      date_issued: date_issued ?? existingQueueItem?.date_issued ?? null,
+      control_no: controlNo,
+      date_issued: dateIssued,
       updated_at: updatedAt,
     };
     if (completionTimestampAvailable) {
@@ -720,7 +757,10 @@ const updateIdMakerQueue = async (req, res) => {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if (controlNumberConflict(error)) return duplicateControlNumberResponse(res);
+      throw error;
+    }
 
     await createAuditLogFromRequest(req, {
       action: "ID_MAKER_QUEUE_UPDATED",

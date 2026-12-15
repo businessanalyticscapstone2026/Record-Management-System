@@ -19,26 +19,6 @@ if (typeof fallbackMedia !== 'function') {
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   };
 }
-if (typeof buildControlNo !== 'function') {
-  window.buildControlNo = function(appId) {
-    const digits = String(appId || '').replace(/\D/g, '');
-    const yy = String(new Date().getFullYear()).slice(-2);
-    return 'CTRL-' + yy + '-' + (digits ? digits.slice(-4).padStart(4, '0') : '0001');
-  };
-}
-
-function normalizeQueueControlNo(value, appId) {
-  const controlNo = String(value || '').trim();
-  if (!controlNo) return '';
-  if (/^CTRL-\d{2}-\d{4}$/i.test(controlNo)) return controlNo.toUpperCase();
-  if (/^CTL-\d{2}-\d{4}$/i.test(controlNo)) return controlNo.replace(/^CTL-/i, 'CTRL-').toUpperCase();
-  if (/OSCA/i.test(controlNo)) {
-    const digits = String(appId || controlNo).replace(/\D/g, '');
-    if (digits.length >= 6) return 'CTRL-' + digits.slice(0, 2) + '-' + digits.slice(-4);
-  }
-  return controlNo;
-}
-
 let systemAlertDismissed = false;
 let ID_MAKER_ANALYTICS_DATA = null;
 let ID_MAKER_ANALYTICS_UPDATED_AT = null;
@@ -209,7 +189,7 @@ async function loadIdMakerQueueFromDatabase(showMessage = false) {
         const name = String(item.name || '').trim();
         const linked = item.linkedToApplication !== false;
 
-        const ctrl = normalizeQueueControlNo(item.controlNo, id);
+        const ctrl = item.controlNo ?? '';
 
         ID_MAKER_QUEUE.push({
           ...item,
@@ -683,7 +663,7 @@ function buildQueueRow(app) {
 
   const name = String(app.name || '').trim();
   const barangay = normalizeQueueBarangay(app.barangay);
-  const controlNo = normalizeQueueControlNo(app.controlNo, app.id);
+  const controlNo = app.controlNo ?? '';
   const requestType = app.requestType === 'Replacement' ? 'Replacement' : 'New';
   const requestTypeClass = requestType === 'Replacement' ? 'request-type-pill--replacement' : 'request-type-pill--new';
   const requestTypeIcon = requestType === 'Replacement' ? '↻' : '★';

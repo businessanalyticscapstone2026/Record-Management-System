@@ -2143,11 +2143,34 @@ function fmt(n) {
   return Number(n).toLocaleString('en-US');
 }
 
-// One control-number format everywhere: CTRL-YY-####
-function buildControlNo(appId) {
-  const digits = String(appId || '').replace(/\D/g, '');
-  const yy = String(new Date().getFullYear()).slice(-2);
-  return 'CTRL-' + yy + '-' + (digits ? digits.slice(-4).padStart(4, '0') : '0001');
+function localDateInputValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function isValidIssuanceDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function formatIssuanceDate(value) {
+  if (!isValidIssuanceDate(value)) return String(value || '________________');
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-PH', {
+    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+  });
+}
+
+function parseIssuanceDate(value) {
+  const raw = String(value || '').trim();
+  if (isValidIssuanceDate(raw)) return raw;
+  const namedDate = raw.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (!namedDate) return '';
+  const month = new Date(`${namedDate[1]} 1, 2000`).getMonth() + 1;
+  if (month < 1 || month > 12) return '';
+  const iso = `${namedDate[3]}-${String(month).padStart(2, '0')}-${String(Number(namedDate[2])).padStart(2, '0')}`;
+  return isValidIssuanceDate(iso) ? iso : '';
 }
 
 function applyDashboardMetrics() {
@@ -4088,8 +4111,8 @@ async function updateTableStatus(
         barangay: app.barangay || app.barangay_district || '—',
         dob: app.dob || app.date_of_birth || '',
         gender: app.gender || app.sex || '',
-        controlNo: queueRecord.control_no || buildControlNo(appId),
-        dateIssued: queueRecord.date_issued || new Date().toISOString().slice(0, 10),
+        controlNo: queueRecord.control_no ?? '',
+        dateIssued: queueRecord.date_issued ?? '',
         printStatus: queueRecord.print_status || 'Queued',
         updatedAt: queueRecord.updated_at || new Date().toISOString(),
         sentAt: queueRecord.sent_at || new Date().toISOString()
@@ -4471,9 +4494,7 @@ async function _populateDigitalIssuance(appId) {
           '________________'
         );
 
-   const controlNo =
-    app.controlNo ||
-    (DI_MODE === 'staff' ? buildControlNo(app.id) : 'Not assigned');
+  const controlNo = app.controlNo ?? 'Not assigned';
 
   // ==================================================
   // PHOTO
@@ -4577,17 +4598,9 @@ async function _populateDigitalIssuance(appId) {
   if (dateIssuedEl) {
     dateIssuedEl.textContent =
       app.dateIssued
-        ? formatDateForForm(
-          app.dateIssued
-        )
-        : new Date().toLocaleDateString(
-          'en-PH',
-          {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-          }
-        );
+        ? formatIssuanceDate(app.dateIssued)
+        : '________________';
+    dateIssuedEl.dataset.dateIso = app.dateIssued || '';
   }
 
   if (controlNoEl) {
@@ -4741,23 +4754,19 @@ async function sendToIdMaker() {
     app.gender ||
     '';
 
-  const editedDateIssuedText =
-    document.getElementById('di-preview-date-issued')?.textContent?.trim() ||
-    '';
-
-  let editedDateIssued = '';
-
-  if (editedDateIssuedText) {
-    const parsedDate = new Date(editedDateIssuedText);
-
-    if (!Number.isNaN(parsedDate.getTime())) {
-      editedDateIssued = parsedDate.toISOString().split('T')[0];
-    }
+  const editedDateIssued = parseIssuanceDate(
+    document.getElementById('di-preview-date-issued')?.textContent || ''
+  );
+  const editedControlNo =
+    document.getElementById('di-preview-control-no')?.textContent || '';
+  if (!editedDateIssued) {
+    showToast('Enter a valid issuance date before sending this form.', 'error');
+    return;
   }
-
-    const editedControlNo =
-    document.getElementById('di-preview-control-no')?.textContent?.trim() ||
-    buildControlNo(appId);
+  if (!editedControlNo.trim()) {
+    showToast('Enter the OSCA control number before sending this form.', 'error');
+    return;
+  }
 
   // --------------------------------------------------
   // 1. SAVE STATUS TO BACKEND FIRST
@@ -5145,20 +5154,23 @@ async function downloadDigitalIssuanceDocs() {
       ?.trim() || '';
 
   const dateIssued =
-    document
-      .getElementById(
-        'di-preview-date-issued'
-      )
-      ?.textContent
-      ?.trim() || '';
+    parseIssuanceDate(document.getElementById('di-preview-date-issued')?.textContent || '');
 
   const controlNo =
     document
       .getElementById(
         'di-preview-control-no'
       )
-      ?.textContent
-      ?.trim() || '';
+      ?.textContent || '';
+
+  if (!dateIssued) {
+    showToast('The issuance date is missing or invalid.', 'error');
+    return;
+  }
+  if (!controlNo.trim()) {
+    showToast('The OSCA control number is missing.', 'error');
+    return;
+  }
 
   try {
     showToast(
@@ -8567,6 +8579,8 @@ function updateIssuanceKPIs() {
   if (v3) v3.textContent = notPickedUp;
 }
 
+let SMALL_FORM_SELECTED_APPLICANT_ID = null;
+
 function updatePreview() {
   const select = document.getElementById('id-applicant');
   const appId = select?.value || '';
@@ -8578,6 +8592,12 @@ function updatePreview() {
   const sexEl = document.getElementById('id-sex');
   const dateIssuedEl = document.getElementById('id-date-issued');
   const controlNoEl = document.getElementById('id-control-no');
+  const selectedApplicantId = select?.value || '';
+  if (selectedApplicantId !== SMALL_FORM_SELECTED_APPLICANT_ID) {
+    SMALL_FORM_SELECTED_APPLICANT_ID = selectedApplicantId;
+    if (dateIssuedEl) dateIssuedEl.value = selectedApplicantId ? localDateInputValue() : '';
+    if (controlNoEl) controlNoEl.value = '';
+  }
 
   // Clear fields when no applicant is selected
   if (!app) {
@@ -8617,14 +8637,9 @@ function updatePreview() {
     }
   }
 
-  // Auto-fill default date issued to today if empty
+  // Prefill the local date when an applicant is selected.
   if (dateIssuedEl && !dateIssuedEl.value) {
-    dateIssuedEl.value = new Date().toISOString().split('T')[0];
-  }
-
-  // Auto-fill default control number if empty (e.g. CTRL-26-0143)
-  if (controlNoEl && !controlNoEl.value) {
-    controlNoEl.value = buildControlNo(app.id);
+    dateIssuedEl.value = localDateInputValue();
   }
 
   // Update the preview on the right
@@ -8650,6 +8665,8 @@ function updateIssuancePreview(app) {
     if (pAddr) pAddr.textContent = '________________';
     if (pDob) pDob.textContent = '________________';
     if (pSex) pSex.textContent = '________________';
+    if (pDateIssued) pDateIssued.textContent = '________________';
+    if (pControlNo) pControlNo.textContent = '________________';
 
     if (pPhoto) {
       pPhoto.src = '';
@@ -8684,7 +8701,7 @@ function updateIssuancePreview(app) {
 
   if (pDob) {
     pDob.textContent = app.dob
-      ? formatDateForForm(app.dob)
+      ? formatIssuanceDate(app.dob)
       : '________________';
   }
 
@@ -8709,7 +8726,7 @@ function updateIssuancePreview(app) {
   if (pDateIssued) {
     pDateIssued.textContent =
       dateIssued
-        ? formatDateForForm(dateIssued)
+        ? formatIssuanceDate(dateIssued)
         : '________________';
   }
 
@@ -9030,18 +9047,14 @@ async function sendFromIssuanceToIdMaker() {
   )) ? 'Replacement' : 'New';
   app.requestType = requestType;
   var dateIssued = document.getElementById('id-date-issued')?.value || '';
-  var controlNo = document.getElementById('id-control-no')?.value?.trim() || '';
-
-  if (!dateIssued) {
-    dateIssued = new Date().toISOString().split('T')[0];
-    const dateInput = document.getElementById('id-date-issued');
-    if (dateInput) dateInput.value = dateIssued;
+  var controlNo = document.getElementById('id-control-no')?.value || '';
+  if (!isValidIssuanceDate(dateIssued)) {
+    showToast('Enter a valid issuance date before sending this form.', 'error');
+    return;
   }
-
-    if (!controlNo) {
-    controlNo = buildControlNo(appId);
-    const ctrlInput = document.getElementById('id-control-no');
-    if (ctrlInput) ctrlInput.value = controlNo;
+  if (!controlNo.trim()) {
+    showToast('Enter the OSCA control number before sending this form.', 'error');
+    return;
   }
 
   // Visual button feedback
